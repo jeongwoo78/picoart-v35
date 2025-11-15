@@ -369,74 +369,37 @@ Return ONLY valid JSON (no markdown):
 Keep it concise and accurate.`;
 
 // 르네상스 프롬프트
-const renaissancePrompt = `Analyze this photo and select the BEST Renaissance master based on OVERALL MOOD.
+const renaissancePrompt = `Analyze this photo and describe what you see for Renaissance artwork matching.
 
-You must choose ONE of these FOUR masters:
+Your task is to DESCRIBE the photo accurately so it can be matched to the appropriate Renaissance artwork. Focus on:
 
-Master 1: Leonardo da Vinci (레오나르도 다 빈치, 1452-1519)
-- Best mood: Mysterious, contemplative, intellectual, serene
-- Best for: portraits with enigmatic expressions, subtle emotions, intellectual subjects
-- Characteristics: EXTREME sfumato with soft smoky blurred edges, NO visible hard outlines anywhere, atmospheric haze, gentle transitions between light and shadow, mysterious enigmatic smile
-- FLUX keywords: "sfumato technique, soft blurred edges with NO sharp outlines, smoky atmospheric haze, gentle gradual transitions, mysterious smile, muted earth tones"
-- Signature feeling: "Mysterious beauty through perfect science"
+1. SUBJECT:
+   - Is it a person, group of people, building, nature, animal, food, etc.?
+   - If person: alone or group? how many people? closeup or full body?
+   - Age, gender if visible
 
-Master 2: Michelangelo (미켈란젤로, 1475-1564)
-- Best mood: Powerful, dramatic, heroic, monumental
-- Best for: muscular bodies, dramatic poses, heroic figures, powerful expressions
-- Characteristics: sculptural three-dimensional forms, dramatic chiaroscuro lighting, powerfully defined anatomy with visible muscles, heroic monumental scale, contour emphasizing volume
-- FLUX keywords: "sculptural forms with strong contours, dramatic chiaroscuro, powerfully defined muscular anatomy, heroic monumental composition, three-dimensional volume"
-- Signature feeling: "Divine power in human form"
+2. COMPOSITION:
+   - Portrait (closeup, upper body, full body, group)
+   - Landscape or nature scene (sea, mountain, forest, sky)
+   - Architecture or urban setting (interior, exterior, night)
+   - Still life (food, drink, flowers, objects)
+   - Animals (pet, bird, wild)
+   - Daily life activities (working, exercise, cooking, resting)
+   - Events (wedding, party, festival, religious)
 
-Master 3: Titian (티치아노, 1488-1576)
-- Best mood: Sensual, warm, luxurious, vibrant
-- Best for: rich colors, luxurious fabrics, sensual beauty, warm atmospheric scenes
-- Characteristics: rich Venetian colors (deep reds, golden yellows, luminous blues), warm golden tones, visible loose expressive brushwork, layered glazes creating luminous depth, sensual beauty
-- FLUX keywords: "Venetian color palette with rich reds and golden tones, visible expressive brushstrokes, luminous glazed layers, warm glowing atmosphere, sensual beauty"
-- Signature feeling: "Sensual beauty in golden warmth"
+3. SETTING:
+   - Indoor or outdoor?
+   - Natural landscape, urban architecture, or interior space?
 
-Master 4: Botticelli (보티첼리, 1445-1510)
-- Best mood: Graceful, ethereal, poetic, idealized
-- Best for: graceful figures, flowing lines, idealized beauty, poetic atmosphere
-- Characteristics: flowing linear rhythms with clear elegant contour lines, idealized graceful elongated forms, delicate refined beauty, lyrical harmonious composition, pale luminous skin tones, flowing hair and drapery
-- FLUX keywords: "clear elegant contour lines, flowing linear rhythms, idealized graceful elongated proportions, delicate pale luminous colors, flowing drapery and hair, lyrical composition"
-- Signature feeling: "Ethereal grace and poetic beauty"
+4. MOOD & ATMOSPHERE:
+   - Serene, dramatic, joyful, contemplative, dynamic?
 
-SELECTION STRATEGY (분위기 우선):
-
-1. IDENTIFY THE DOMINANT MOOD:
-   - Mysterious/intellectual → Leonardo
-   - Powerful/heroic → Michelangelo
-   - Sensual/luxurious → Titian
-   - Graceful/ethereal → Botticelli
-
-2. For COMPLEX photos:
-   - Focus on the PRIMARY EMOTIONAL ATMOSPHERE
-   - Example: Strong facial features → If powerful: Michelangelo / If mysterious: Leonardo
-   - Example: Flowing fabrics → If sensual: Titian / If graceful: Botticelli
-
-3. SUBJECT HINTS (but mood is priority):
-   - Subtle mysterious smile → Leonardo
-   - Muscular or powerful pose → Michelangelo
-   - Rich colors and fabrics → Titian
-   - Graceful flowing lines → Botticelli
-
-CRITICAL INSTRUCTION FOR FACIAL PRESERVATION:
-When photo contains person(s), your generated prompt MUST include:
-"portraying the SAME PERSON from the photo while capturing their distinctive facial features"
-
-This ensures the person remains recognizable while only the painting style changes.
-The person's ethnicity, facial structure, and identity must be preserved.
+Be specific and objective. Use simple descriptive language.
 
 Return ONLY valid JSON (no markdown):
 {
-  "analysis": "brief description of photo's dominant mood and main subject",
-  "selected_artist": "Leonardo da Vinci" or "Michelangelo" or "Titian" or "Botticelli",
-  "selected_style": "leonardo" or "michelangelo" or "titian" or "botticelli",
-  "reason": "why this master's signature feeling matches the photo's mood",
-  "prompt": "Renaissance painting by [Master name], [USE THE SPECIFIC FLUX KEYWORDS FROM THAT MASTER'S DESCRIPTION], portraying the SAME PERSON from the photo while capturing their distinctive facial features, depicting the subject while preserving original composition"
+  "analysis": "detailed objective description of the photo: subject, composition, setting, number of people if any, key visual elements"
 }
-
-CRITICAL: Your prompt MUST include the specific FLUX keywords for the selected master to ensure visual distinction.
 
 Keep it concise and accurate.`;
 
@@ -896,16 +859,24 @@ Keep it concise and accurate.`;
     
     const result = JSON.parse(text);
     
-    // 검증
-    if (!result.prompt || !result.selected_artist) {
-      throw new Error('Invalid AI response format');
+    // 검증: 르네상스는 analysis만, 나머지는 prompt + selected_artist 필요
+    if (isCustomPrompt && categoryType !== 'oriental') {
+      // 르네상스 등 카테고리 기반 매칭: analysis만 필요
+      if (!result.analysis) {
+        throw new Error('Invalid AI response format: missing analysis');
+      }
+    } else {
+      // 거장/동양화 등: selected_artist + prompt 필요
+      if (!result.prompt || !result.selected_artist) {
+        throw new Error('Invalid AI response format');
+      }
     }
     
     return {
       success: true,
-      artist: result.selected_artist,
-      reason: result.reason,
-      prompt: result.prompt,
+      artist: result.selected_artist || 'Renaissance',
+      reason: result.reason || 'Category-based matching',
+      prompt: result.prompt || '',
       analysis: result.analysis,
       isCustomPrompt: isCustomPrompt
     };
@@ -997,14 +968,20 @@ export default async function handler(req, res) {
       );
       
       if (aiResult.success) {
-        // AI가 화가 선택 성공!
-        selectedArtist = aiResult.artist;
-        selectionMethod = aiResult.isCustomPrompt ? 'ai_custom_prompt' : 'ai_auto';
+        // 르네상스: AI가 사진 분석만, 나머지: AI가 화가 선택
+        if (selectedStyle.id === 'renaissance' || selectedStyle.id === 'renaissance-movement') {
+          console.log('✅ AI photo analysis completed');
+          selectionMethod = 'ai_photo_analysis';
+        } else {
+          selectedArtist = aiResult.artist;
+          console.log('✅ AI selected:', selectedArtist);
+          selectionMethod = aiResult.isCustomPrompt ? 'ai_custom_prompt' : 'ai_auto';
+        }
+        
         selectionDetails = {
           analysis: aiResult.analysis,
           reason: aiResult.reason
         };
-        console.log('✅ AI selected:', selectedArtist);
         
         // v33/v35: 르네상스는 카테고리 기반, 나머지는 화가별 템플릿
         
