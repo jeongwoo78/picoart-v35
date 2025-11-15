@@ -1153,7 +1153,7 @@ export default async function handler(req, res) {
             prompt: finalPrompt,
             num_inference_steps: 24,       // 28→24 속도 최적화 (약 20% 빠름)
             guidance: 12,                   // 프롬프트 엄격 준수 (일본어/성별 보존)
-            control_strength: 1.0,          // 구도 완벽 유지 (일관성 최대화)
+            control_strength: 0.65,         // 구도 유지 + 회화 변환 균형
             output_format: 'jpg',
             output_quality: 90
           }
