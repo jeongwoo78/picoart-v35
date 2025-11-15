@@ -31,7 +31,9 @@ export const renaissanceArtworks = {
     workKo: "담비를 안은 여인",
     year: "1489-1491",
     categories: ["portrait", "animal", "mixed"],
-    subcategories: ["animal-pet", "animal-wild", "mixed-portrait-animal"],
+    subcategories: ["portrait-upper-body", "animal-pet", "animal-wild", "mixed-portrait-animal"],
+    prompt: `painting by Leonardo da Vinci, elegant turning pose with graceful movement, detailed animal companion held tenderly, sfumato soft edges, Renaissance portrait with psychological depth, intimate bond between subject and animal, portraying the SAME PERSON from the photo while capturing their distinctive facial features`
+  },
     prompt: `painting by Leonardo da Vinci, elegant turning pose with graceful movement, detailed animal companion held tenderly, sfumato soft edges, Renaissance portrait with psychological depth, intimate bond between subject and animal, portraying the SAME PERSON from the photo while capturing their distinctive facial features`
   },
 
