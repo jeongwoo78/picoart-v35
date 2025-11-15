@@ -73,9 +73,15 @@ function determineCategory(aiAnalysis) {
   
   console.log('📸 Photo Analysis:', aiAnalysis);
   
-  // 1. 인물 그룹 체크
-  if (analysis.includes('group') || analysis.includes('multiple people') || 
-      analysis.includes('several people') || analysis.includes('people')) {
+  // 1. 인물 그룹 체크 (부정문 제외)
+  const hasPeople = (analysis.includes('group of people') || 
+                     analysis.includes('multiple people') || 
+                     analysis.includes('several people') ||
+                     (analysis.includes('people') && 
+                      !analysis.includes('no people') && 
+                      !analysis.includes('without people')));
+  
+  if (hasPeople) {
     
     if (analysis.includes('many') || analysis.includes('crowd') || 
         analysis.includes('large group') || /\d+\s*people/.test(analysis)) {
@@ -89,10 +95,15 @@ function determineCategory(aiAnalysis) {
     return { primary: 'portrait', sub: 'portrait-small-group' };
   }
   
-  // 2. 단일 인물 체크
-  if (analysis.includes('portrait') || analysis.includes('face') || 
-      analysis.includes('person') || analysis.includes('man') || 
-      analysis.includes('woman') || analysis.includes('child')) {
+  // 2. 단일 인물 체크 (부정문 제외)
+  const hasPerson = ((analysis.includes('portrait') || analysis.includes('face')) ||
+                     ((analysis.includes('person') || analysis.includes('man') || 
+                       analysis.includes('woman') || analysis.includes('child')) &&
+                      !analysis.includes('no person') && 
+                      !analysis.includes('no people') &&
+                      !analysis.includes('without people')));
+  
+  if (hasPerson) {
     
     // 복합 카테고리 우선
     if (analysis.includes('animal') || analysis.includes('pet') || 
@@ -134,13 +145,44 @@ function determineCategory(aiAnalysis) {
     return { primary: 'portrait', sub: 'portrait-upper-body' };
   }
   
-  // 3. 이벤트
+  // 3. 건물+하늘 조합 (Titian의 푸른 하늘!)
+  const hasBuilding = (analysis.includes('building') || analysis.includes('architecture') || 
+                       analysis.includes('cathedral') || analysis.includes('church') || 
+                       analysis.includes('dome') || analysis.includes('temple') || 
+                       analysis.includes('palace') || analysis.includes('tower') || 
+                       analysis.includes('monument') || analysis.includes('castle') || 
+                       analysis.includes('structure') || analysis.includes('facade') || 
+                       analysis.includes('cityscape'));
+  
+  const hasSky = (analysis.includes('sky') || analysis.includes('blue sky') || 
+                  analysis.includes('cloud') || analysis.includes('clear sky'));
+  
+  if (hasBuilding && hasSky) {
+    console.log('🏛️☁️ Building with sky → nature-sky (Titian)');
+    return { primary: 'nature', sub: 'nature-sky' };
+  }
+  
+  // 4. 건축 (하늘 없는 경우)
+  if (hasBuilding || analysis.includes('interior') || analysis.includes('urban')) {
+    if (analysis.includes('interior') || analysis.includes('room') || analysis.includes('inside')) {
+      return { primary: 'urban', sub: 'urban-interior' };
+    }
+    if (analysis.includes('night') || analysis.includes('evening')) {
+      return { primary: 'urban', sub: 'urban-night' };
+    }
+    if (analysis.includes('street') || analysis.includes('road') || analysis.includes('alley')) {
+      return { primary: 'urban', sub: 'urban-street' };
+    }
+    return { primary: 'urban', sub: 'urban-architecture' };
+  }
+  
+  // 5. 이벤트
   if (analysis.includes('wedding')) return { primary: 'event', sub: 'event-wedding' };
   if (analysis.includes('party') || analysis.includes('birthday')) return { primary: 'event', sub: 'event-party' };
   if (analysis.includes('festival')) return { primary: 'event', sub: 'event-festival' };
-  if (analysis.includes('religious') || analysis.includes('church')) return { primary: 'event', sub: 'event-religious' };
+  if (analysis.includes('religious ceremony')) return { primary: 'event', sub: 'event-religious' };
   
-  // 4. 자연
+  // 6. 자연 (건축 다음으로 이동)
   if (analysis.includes('landscape') || analysis.includes('nature') || analysis.includes('outdoor')) {
     if (analysis.includes('sea') || analysis.includes('ocean') || analysis.includes('beach')) {
       return { primary: 'nature', sub: 'nature-sea' };
@@ -152,26 +194,18 @@ function determineCategory(aiAnalysis) {
     return { primary: 'nature', sub: null };
   }
   
-  // 5. 건축
-  if (analysis.includes('building') || analysis.includes('architecture') || analysis.includes('interior')) {
-    if (analysis.includes('interior') || analysis.includes('room')) return { primary: 'urban', sub: 'urban-interior' };
-    if (analysis.includes('night')) return { primary: 'urban', sub: 'urban-night' };
-    if (analysis.includes('street')) return { primary: 'urban', sub: 'urban-street' };
-    return { primary: 'urban', sub: 'urban-architecture' };
-  }
-  
-  // 6. 정물
+  // 7. 정물
   if (analysis.includes('food')) return { primary: 'still-life', sub: 'still-life-food' };
   if (analysis.includes('drink') || analysis.includes('coffee')) return { primary: 'still-life', sub: 'still-life-drink' };
   if (analysis.includes('flower')) return { primary: 'still-life', sub: 'still-life-flowers' };
   if (analysis.includes('book')) return { primary: 'still-life', sub: 'still-life-books' };
   
-  // 7. 동물
+  // 8. 동물
   if (analysis.includes('animal') || analysis.includes('pet')) return { primary: 'animal', sub: 'animal-pet' };
   if (analysis.includes('bird')) return { primary: 'animal', sub: 'animal-bird' };
   if (analysis.includes('wild')) return { primary: 'animal', sub: 'animal-wild' };
   
-  // 8. 일상
+  // 9. 일상
   if (analysis.includes('working') || analysis.includes('office')) return { primary: 'daily-life', sub: 'daily-life-work' };
   if (analysis.includes('exercise') || analysis.includes('sport')) return { primary: 'daily-life', sub: 'daily-life-exercise' };
   if (analysis.includes('cooking')) return { primary: 'daily-life', sub: 'daily-life-cooking' };
@@ -376,12 +410,13 @@ Your task is to DESCRIBE the photo accurately so it can be matched to the approp
 1. SUBJECT:
    - Is it a person, group of people, building, nature, animal, food, etc.?
    - If person: alone or group? how many people? closeup or full body?
+   - If building/architecture: ALWAYS use words "building", "architecture", "cathedral", "church", "palace", or "structure"
    - Age, gender if visible
 
 2. COMPOSITION:
    - Portrait (closeup, upper body, full body, group)
    - Landscape or nature scene (sea, mountain, forest, sky)
-   - Architecture or urban setting (interior, exterior, night)
+   - Architecture or urban setting (interior, exterior, night) - USE "architecture" or "building"
    - Still life (food, drink, flowers, objects)
    - Animals (pet, bird, wild)
    - Daily life activities (working, exercise, cooking, resting)
@@ -390,9 +425,13 @@ Your task is to DESCRIBE the photo accurately so it can be matched to the approp
 3. SETTING:
    - Indoor or outdoor?
    - Natural landscape, urban architecture, or interior space?
+   - If architectural: mention "building", "architecture", or specific type (cathedral, palace, etc.)
 
 4. MOOD & ATMOSPHERE:
    - Serene, dramatic, joyful, contemplative, dynamic?
+
+CRITICAL: If the photo shows a building, cathedral, church, palace, or any architectural structure, 
+you MUST use at least one of these words: "building", "architecture", "cathedral", "church", "palace", "structure"
 
 Be specific and objective. Use simple descriptive language.
 

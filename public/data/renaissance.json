@@ -55,7 +55,7 @@
       "workKo": "최후의 심판",
       "year": "1536-1541",
       "categories": ["portrait"],
-      "subcategories": ["portrait-group-7plus"],
+      "subcategories": [],
       "prompt": "painting by Michelangelo, dramatic turbulent composition with numerous figures, muscular athletic bodies in violent motion, intense emotional expressions of fear and awe, Renaissance fresco of epic scale, powerful divine judgment scene, swirling dynamic arrangement, portraying the SAME PERSON from the photo while capturing their distinctive facial features"
     },
     {
@@ -66,7 +66,7 @@
       "workKo": "아테네 학당",
       "year": "1509-1511",
       "categories": ["portrait", "urban", "still-life", "daily-life", "mixed"],
-      "subcategories": ["urban-architecture", "urban-street", "still-life-books", "daily-life-work", "mixed-portrait-architecture"],
+      "subcategories": ["portrait-group-7plus", "urban-architecture", "urban-street", "still-life-books", "daily-life-work", "mixed-portrait-architecture"],
       "prompt": "painting by Raphael, perfectly harmonious balanced composition, classical architecture with grand arches and columns, serene philosophical atmosphere, Renaissance fresco masterpiece, group of scholars in thoughtful discussion, ideal proportions and symmetry, portraying the SAME PERSON from the photo while capturing their distinctive facial features"
     },
     {
