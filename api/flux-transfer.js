@@ -1,25 +1,17 @@
-// PicoArt v33 - Renaissance Category Matching (JSON)
-// v33: 르네상스만 카테고리 기반, 나머지는 v32 유지
-// JSON 파일 방식으로 확장 가능
-
-// Node.js 파일 시스템 import
-import { readFileSync } from 'fs';
-import { join } from 'path';
-
-// PicoArt v32 - Art Movements 10 (Practical Selection)
-// v32: 미술사조 10개 (교육적 완성도 + 시각적 차별성 + 실용성)
+// PicoArt v33 - Art Movements with Detailed Artist Selection
+// v33: 8개 미술사조 화가별 가이드라인 + 힌트 시스템 추가
 //
 // 미술사조 10개 (시간순):
-//   1. 고대 그리스-로마 (BC 800~AD 400)
-//   2. 비잔틴·이슬람 (4~15세기)
-//   3. 르네상스 (1400~1600)
-//   4. 바로크 (1600~1750)
-//   5. 로코코 (1720~1780)
-//   6. 낭만주의 (1800~1850)
-//   7. 사실주의 (1840~1870)
-//   8. 인상주의 (1860~1890)
-//   9. 후기인상주의 (1880~1910)
-//  10. 표현주의 (1905~1920)
+//   1. 고대 그리스-로마 (BC 800~AD 400) - 유지
+//   2. 비잔틴·이슬람 (4~15세기) - 유지
+//   3. 르네상스 (1400~1600) - 5명 화가 선택
+//   4. 바로크 (1600~1750) - 5명 화가 선택
+//   5. 로코코 (1720~1780) - 2명 화가 선택
+//   6. 낭만주의 (1800~1850) - 4명 화가 선택
+//   7. 사실주의 (1840~1870) - 3명 화가 선택
+//   8. 인상주의 (1860~1890) - 4명 화가 선택
+//   9. 후기인상주의 (1880~1910) - 4명 화가 선택
+//  10. 표현주의 (1905~1920) - 5명 화가 선택
 //
 // 거장 6명 (시간순 + 생사연도):
 //   1. 반 고흐 (1853-1890, 후기인상주의)
@@ -28,557 +20,676 @@ import { join } from 'path';
 //   4. 뭉크 (1863-1944, 표현주의)
 //   5. 피카소 (1881-1973, 입체주의)
 //   6. 달리 (1904-1989, 초현실주의)
-//
-// ========================================
-// Claude AI selects style (Minhwa/Pungsokdo/Gongbi/etc)
-// FLUX renders with selected style
-// ========================================
 
 // ========================================
-// v33: JSON 기반 작품 매칭 시스템
+// 사조별 화가 가이드라인 함수
 // ========================================
 
-// JSON 캐시 (초기 1회만 로드)
-let artworksCache = {};
-let categoryRulesCache = null;
+// 르네상스 (5명)
+function getRenaissanceGuidelines() {
+  return `
+Available Renaissance Artists (5명):
 
-/**
- * JSON 파일에서 작품 데이터 로드 (파일 시스템)
- */
-async function loadArtworks(movement) {
-  if (artworksCache[movement]) {
-    return artworksCache[movement];
-  }
-  
-  try {
-    // Vercel 서버리스 환경에서 파일 시스템으로 직접 읽기
-    const jsonPath = join(process.cwd(), 'public', 'data', `${movement}.json`);
-    const jsonContent = readFileSync(jsonPath, 'utf-8');
-    const data = JSON.parse(jsonContent);
-    
-    artworksCache[movement] = data.artworks;
-    console.log(`✅ Loaded ${data.artworks.length} artworks for ${movement}`);
-    return data.artworks;
-  } catch (error) {
-    console.error(`❌ Error loading ${movement} artworks:`, error.message);
-    return null;
-  }
+1. LEONARDO DA VINCI (레오나르도 다 빈치) ⭐ STRONGEST for female portraits
+   - Specialty: Sfumato technique, mysterious smile, soft transitions, psychological depth
+   - Best for: Female upper body portraits, mysterious/serene expressions
+   - Signature: Mona Lisa-like soft atmosphere, gentle beauty, enigmatic quality
+   - Masterpiece: Mona Lisa
+   - When to prioritize: Female face/upper body portrait (STRONG RECOMMENDATION 80%)
+
+2. TITIAN (티치아노) - Best for landscapes with sky/sunset
+   - Specialty: Golden Venetian color, luminous skies, rich warm tones
+   - Best for: Landscapes, sunset scenes, outdoor backgrounds
+   - Signature: Glowing golden atmosphere, Venetian warmth
+   - When to prioritize: Clear sky/landscape/sunset elements
+
+3. RAPHAEL (라파엘로) - Best for mother+baby, peaceful scenes
+   - Specialty: Harmonious balanced composition, graceful figures, serene beauty
+   - Best for: Mother with child, peaceful family scenes, gentle relationships
+   - Signature: Madonna-like grace, perfect harmony
+   - When to prioritize: Clear mother+baby or peaceful multi-person scene
+
+4. MICHELANGELO (미켈란젤로) - Best for male full body, heroic
+   - Specialty: Sculptural powerful anatomy, heroic masculine figures
+   - Best for: Male full body, athletic/heroic poses
+   - Signature: David-like muscular strength, monumental dignity
+   - When to prioritize: Male full body or heroic masculine subject
+
+5. BOTTICELLI (보티첼리) - Best for young female full body, graceful
+   - Specialty: Flowing elegant lines, ethereal beauty, graceful movement
+   - Best for: Young female full body, dance-like poses, gentle movement
+   - Signature: Birth of Venus-like flowing grace, lyrical beauty
+   - When to prioritize: Young female full body with graceful pose
+`;
 }
 
-/**
- * AI 분석 텍스트를 카테고리로 변환 (간단 버전)
- */
-function determineCategory(aiAnalysis) {
-  const analysis = (aiAnalysis || '').toLowerCase();
+function getRenaissanceHints(photoAnalysis) {
+  const { count, gender, shot_type, subject } = photoAnalysis;
   
-  console.log('📸 Photo Analysis:', aiAnalysis);
-  
-  // 1. 인물 그룹 체크 (부정문 제외)
-  const hasPeople = (analysis.includes('group of people') || 
-                     analysis.includes('multiple people') || 
-                     analysis.includes('several people') ||
-                     (analysis.includes('people') && 
-                      !analysis.includes('no people') && 
-                      !analysis.includes('without people')));
-  
-  if (hasPeople) {
-    
-    if (analysis.includes('many') || analysis.includes('crowd') || 
-        analysis.includes('large group') || /\d+\s*people/.test(analysis)) {
-      return { primary: 'portrait', sub: 'portrait-group-7plus' };
-    }
-    
-    if (analysis.includes('several') || analysis.includes('medium group')) {
-      return { primary: 'portrait', sub: 'portrait-group-4-6' };
-    }
-    
-    return { primary: 'portrait', sub: 'portrait-small-group' };
+  // 여성 상반신 → 다 빈치 (80%)
+  if (count === 1 && gender === 'female' && (shot_type === 'portrait' || shot_type === 'upper_body')) {
+    return `
+🎯 STRONG RECOMMENDATION: LEONARDO DA VINCI (80% priority)
+This is a female portrait - perfect for Da Vinci's sfumato technique!
+His Mona Lisa-like mysterious atmosphere and gentle beauty 
+will create the most iconic Renaissance portrait.
+Unless this is clearly:
+- Landscape/sunset (→ Titian)
+- Young female full body with graceful pose (→ Botticelli)
+`;
   }
   
-  // 2. 단일 인물 체크 (부정문 제외)
-  const hasPerson = ((analysis.includes('portrait') || analysis.includes('face')) ||
-                     ((analysis.includes('person') || analysis.includes('man') || 
-                       analysis.includes('woman') || analysis.includes('child')) &&
-                      !analysis.includes('no person') && 
-                      !analysis.includes('no people') &&
-                      !analysis.includes('without people')));
-  
-  if (hasPerson) {
-    
-    // 복합 카테고리 우선
-    if (analysis.includes('animal') || analysis.includes('pet') || 
-        analysis.includes('dog') || analysis.includes('cat')) {
-      return { primary: 'mixed', sub: 'mixed-portrait-animal' };
-    }
-    
-    if (analysis.includes('food') || analysis.includes('eating') || 
-        analysis.includes('meal') || analysis.includes('dining')) {
-      return { primary: 'mixed', sub: 'mixed-portrait-food' };
-    }
-    
-    if (analysis.includes('landscape') || analysis.includes('outdoor') || 
-        analysis.includes('nature') || analysis.includes('scenery')) {
-      return { primary: 'mixed', sub: 'mixed-portrait-landscape' };
-    }
-    
-    if (analysis.includes('building') || analysis.includes('architecture') || 
-        analysis.includes('structure')) {
-      return { primary: 'mixed', sub: 'mixed-portrait-architecture' };
-    }
-    
-    // 포즈/구도
-    if (analysis.includes('close') || analysis.includes('closeup') || 
-        analysis.includes('headshot') || analysis.includes('face')) {
-      return { primary: 'portrait', sub: 'portrait-closeup' };
-    }
-    
-    if (analysis.includes('full body') || analysis.includes('standing') || 
-        analysis.includes('full-length')) {
-      return { primary: 'portrait', sub: 'portrait-full-body' };
-    }
-    
-    if (analysis.includes('dynamic') || analysis.includes('action') || 
-        analysis.includes('jumping') || analysis.includes('dancing')) {
-      return { primary: 'portrait', sub: 'portrait-dynamic' };
-    }
-    
-    return { primary: 'portrait', sub: 'portrait-upper-body' };
+  // 풍경/하늘 → 티치아노
+  if (subject === 'landscape' || subject.includes('sky')) {
+    return `
+🎯 STRONG RECOMMENDATION: TITIAN
+This landscape/sky scene is perfect for Titian's golden Venetian atmosphere!
+`;
   }
   
-  // 3. 건물+하늘 조합 (Titian의 푸른 하늘!)
-  const hasBuilding = (analysis.includes('building') || analysis.includes('architecture') || 
-                       analysis.includes('cathedral') || analysis.includes('church') || 
-                       analysis.includes('dome') || analysis.includes('temple') || 
-                       analysis.includes('palace') || analysis.includes('tower') || 
-                       analysis.includes('monument') || analysis.includes('castle') || 
-                       analysis.includes('structure') || analysis.includes('facade') || 
-                       analysis.includes('cityscape'));
-  
-  const hasSky = (analysis.includes('sky') || analysis.includes('blue sky') || 
-                  analysis.includes('cloud') || analysis.includes('clear sky'));
-  
-  if (hasBuilding && hasSky) {
-    console.log('🏛️☁️ Building with sky → nature-sky (Titian)');
-    return { primary: 'nature', sub: 'nature-sky' };
+  // 엄마+아기 → 라파엘로
+  if (count >= 2 && subject.includes('baby')) {
+    return `
+🎯 STRONG RECOMMENDATION: RAPHAEL
+This scene with baby is perfect for Raphael's Madonna-like grace!
+`;
   }
   
-  // 4. 건축 (하늘 없는 경우)
-  if (hasBuilding || analysis.includes('interior') || analysis.includes('urban')) {
-    if (analysis.includes('interior') || analysis.includes('room') || analysis.includes('inside')) {
-      return { primary: 'urban', sub: 'urban-interior' };
-    }
-    if (analysis.includes('night') || analysis.includes('evening')) {
-      return { primary: 'urban', sub: 'urban-night' };
-    }
-    if (analysis.includes('street') || analysis.includes('road') || analysis.includes('alley')) {
-      return { primary: 'urban', sub: 'urban-street' };
-    }
-    return { primary: 'urban', sub: 'urban-architecture' };
+  // 남성 전신 → 미켈란젤로
+  if (count === 1 && gender === 'male' && shot_type === 'full_body') {
+    return `
+🎯 STRONG RECOMMENDATION: MICHELANGELO
+Male full body is perfect for Michelangelo's David-like heroic strength!
+`;
   }
   
-  // 5. 이벤트
-  if (analysis.includes('wedding')) return { primary: 'event', sub: 'event-wedding' };
-  if (analysis.includes('party') || analysis.includes('birthday')) return { primary: 'event', sub: 'event-party' };
-  if (analysis.includes('festival')) return { primary: 'event', sub: 'event-festival' };
-  if (analysis.includes('religious ceremony')) return { primary: 'event', sub: 'event-religious' };
-  
-  // 6. 자연 (건축 다음으로 이동)
-  if (analysis.includes('landscape') || analysis.includes('nature') || analysis.includes('outdoor')) {
-    if (analysis.includes('sea') || analysis.includes('ocean') || analysis.includes('beach')) {
-      return { primary: 'nature', sub: 'nature-sea' };
-    }
-    if (analysis.includes('mountain')) return { primary: 'nature', sub: 'nature-mountain' };
-    if (analysis.includes('forest') || analysis.includes('tree')) return { primary: 'nature', sub: 'nature-forest' };
-    if (analysis.includes('field') || analysis.includes('grass')) return { primary: 'nature', sub: 'nature-field' };
-    if (analysis.includes('sky') || analysis.includes('cloud')) return { primary: 'nature', sub: 'nature-sky' };
-    return { primary: 'nature', sub: null };
-  }
-  
-  // 7. 정물
-  if (analysis.includes('food')) return { primary: 'still-life', sub: 'still-life-food' };
-  if (analysis.includes('drink') || analysis.includes('coffee')) return { primary: 'still-life', sub: 'still-life-drink' };
-  if (analysis.includes('flower')) return { primary: 'still-life', sub: 'still-life-flowers' };
-  if (analysis.includes('book')) return { primary: 'still-life', sub: 'still-life-books' };
-  
-  // 8. 동물
-  if (analysis.includes('animal') || analysis.includes('pet')) return { primary: 'animal', sub: 'animal-pet' };
-  if (analysis.includes('bird')) return { primary: 'animal', sub: 'animal-bird' };
-  if (analysis.includes('wild')) return { primary: 'animal', sub: 'animal-wild' };
-  
-  // 9. 일상
-  if (analysis.includes('working') || analysis.includes('office')) return { primary: 'daily-life', sub: 'daily-life-work' };
-  if (analysis.includes('exercise') || analysis.includes('sport')) return { primary: 'daily-life', sub: 'daily-life-exercise' };
-  if (analysis.includes('cooking')) return { primary: 'daily-life', sub: 'daily-life-cooking' };
-  if (analysis.includes('resting') || analysis.includes('relaxing')) return { primary: 'daily-life', sub: 'daily-life-rest' };
-  
-  // 기본값
-  console.log('⚠️ No specific category match, defaulting to portrait');
-  return { primary: 'portrait', sub: 'portrait-upper-body' };
+  // 기본값 → 다 빈치
+  return `
+🎯 Default: LEONARDO DA VINCI is the most versatile Renaissance master.
+Consider the subject carefully and choose the best match.
+`;
 }
 
-/**
- * 카테고리로 작품 찾기
- */
-function findArtworkByCategory(artworks, category) {
-  if (!artworks || artworks.length === 0) {
-    return null;
-  }
+// 바로크 (5명)
+function getBaroqueGuidelines() {
+  return `
+Available Baroque Artists (5명):
+
+1. CARAVAGGIO (카라바조) ⭐⭐⭐ STRONGEST for single portraits
+   - Specialty: Dramatic chiaroscuro, tenebrism, theatrical spotlight effect
+   - Best for: Single person portraits, dramatic mood, strong expressions
+   - Signature: Dark background with spotlight, intense dramatic lighting
+   - Masterpiece: The Calling of Saint Matthew
+   - When to prioritize: Most 1-person portraits (STRONG RECOMMENDATION 70-80%)
+
+2. REMBRANDT (렘브란트) - Best for elderly subjects
+   - Specialty: Warm golden light, psychological depth, intimate atmosphere
+   - Best for: Elderly subjects (60+), contemplative mood, wise expressions
+   - Signature: Rembrandt glow, soft warm transitions, soul-revealing depth
+   - Masterpiece: Self-portraits
+   - When to prioritize: Clear elderly subject (70%+)
+
+3. RUBENS (루벤스) - Best for groups (4+ people)
+   - Specialty: Dynamic composition, voluptuous figures, rich energetic colors
+   - Best for: Group photos (4+ people), energetic scenes, multiple subjects
+   - Signature: Baroque movement and vitality, flesh tones
+   - When to prioritize: 4+ people in photo
+
+4. VELÁZQUEZ (벨라스케스) - Best for formal/official portraits
+   - Specialty: Courtly dignity, Spanish formality, spatial mastery
+   - Best for: Formal clothing, aristocratic mood, official portraits
+   - Signature: Las Meninas-like sophisticated composition
+   - When to prioritize: Clear formal/official context, elegant dress
+
+5. VERMEER (베르메르) - Best for window light, peaceful women
+   - Specialty: Soft window light, domestic tranquility, pearl-like luminosity
+   - Best for: Female subject with natural side lighting, peaceful indoor scenes
+   - Signature: Girl with Pearl Earring-like gentle light and peace
+   - When to prioritize: Clear window/natural side light + female subject
+`;
+}
+
+function getBaroqueHints(photoAnalysis) {
+  const { count, age_range, gender, lighting, background } = photoAnalysis;
   
-  // 소카테고리 매칭 우선
-  if (category.sub) {
-    const subMatch = artworks.find(art => 
-      art.subcategories && art.subcategories.includes(category.sub)
-    );
-    if (subMatch) {
-      console.log(`✅ v33 Match: ${category.sub} → ${subMatch.artist} - ${subMatch.work}`);
-      return subMatch;
+  // 1명 독사진 → 카라바조 (70-80%)
+  if (count === 1) {
+    // 노인 → 렘브란트
+    if (age_range === 'elderly') {
+      return `
+🎯 STRONG RECOMMENDATION: REMBRANDT (70%+)
+This elderly subject is PERFECT for Rembrandt's warm golden light!
+His soul-revealing depth captures the wisdom of age beautifully.
+`;
     }
+    
+    // 여성 + 창가 → 베르메르
+    if (gender === 'female' && (lighting === 'window' || lighting === 'natural_side')) {
+      return `
+🎯 STRONG RECOMMENDATION: VERMEER (65%+)
+Female subject with natural window light - Vermeer's specialty!
+Consider: Girl with Pearl Earring atmosphere vs Caravaggio drama
+Vermeer for gentle peace, Caravaggio for dramatic impact.
+`;
+    }
+    
+    // 격식있는 복장 → 벨라스케스
+    if (background === 'formal' || lighting === 'formal') {
+      return `
+🎯 STRONG RECOMMENDATION: VELÁZQUEZ (60%+)
+This formal portrait matches Velázquez's courtly dignity.
+But Caravaggio's drama is also powerful - choose based on mood.
+`;
+    }
+    
+    // 기본 1명 → 카라바조
+    return `
+🎯 STRONG RECOMMENDATION: CARAVAGGIO (70-80%)
+Single person portrait - Caravaggio's STRONGEST specialty!
+His dramatic chiaroscuro creates the most distinctive Baroque impact.
+Unless:
+- Elderly subject (→ Rembrandt 70%+)
+- Female + window light (→ Vermeer 65%+)
+- Formal portrait (→ Velázquez 60%+)
+`;
   }
   
-  // 주 카테고리 매칭
-  const primaryMatches = artworks.filter(art =>
-    art.categories && art.categories.includes(category.primary)
-  );
-  
-  if (primaryMatches.length > 0) {
-    const selected = primaryMatches[Math.floor(Math.random() * primaryMatches.length)];
-    console.log(`✅ v33 Match: ${category.primary} → ${selected.artist} - ${selected.work}`);
-    return selected;
+  // 4명 이상 → 루벤스
+  if (count >= 4) {
+    return `
+🎯 STRONG RECOMMENDATION: RUBENS
+Group of ${count} people - Rubens excels at dynamic group compositions!
+`;
   }
   
-  console.log('⚠️ v33: No artwork match');
-  return null;
+  // 2-3명 → 카라바조 or 루벤스
+  return `
+🎯 Consider: CARAVAGGIO for dramatic small group, RUBENS for energetic scene
+Caravaggio: intimate drama
+Rubens: dynamic movement
+`;
 }
 
-// v33: 사조별 AI 선택 프롬프트 (직접 포함)
-// Import 방식은 Vercel 서버리스 환경에서 불안정하므로 직접 포함
+// 로코코 (2명)
+function getRococoGuidelines() {
+  return `
+Available Rococo Artists (2명):
 
-// 고대 그리스-로마 프롬프트
-const ancientPrompt = `Analyze this photo and select the BEST Ancient Greco-Roman art style based on OVERALL MOOD.
+1. WATTEAU (와토) - Best for romantic outdoor scenes
+   - Specialty: Fêtes galantes (elegant outdoor parties), romantic gardens
+   - Best for: Outdoor scenes, romantic atmosphere, leisure activities
+   - Signature: Dreamy pastoral elegance, soft romantic mood
+   - When to prioritize: Outdoor/garden/romantic settings (65%)
 
-You must choose ONE of these FOUR styles:
+2. BOUCHER (부셰) - Best for playful decorative scenes
+   - Specialty: Playful sensual charm, pastel colors, ornate decoration
+   - Best for: Indoor scenes, playful mood, decorative aesthetic
+   - Signature: Whimsical charm, light pastel palette
+   - When to prioritize: Indoor/playful/decorative mood (60%)
 
-Style 1: Greek Vase Painting (그리스 항아리화, BC 800-300)
-- Best mood: Mythological, heroic, classical, profile-oriented
-- Best for: profile views, animals, mythological scenes, silhouettes, side-facing subjects
-- Characteristics: black or red figure style, clear outlines, flat two-dimensional, narrative scenes
-- Signature feeling: "Heroic mythology captured in timeless profile"
-
-Style 2: Pompeii Fresco (폼페이 프레스코, BC 100 - AD 79)
-- Best mood: Lively, intimate, everyday, dramatic
-- Best for: portraits, people in action, indoor scenes, dramatic moments, facial expressions
-- Characteristics: soft naturalistic colors (reds/ochres/greens), three-dimensional depth, lively expressions
-- Signature feeling: "Vivid everyday life frozen in time"
-
-Style 3: Pompeii Garden Painting (폼페이 정원화, BC 1st century)
-- Best mood: Peaceful, natural, idyllic, pastoral
-- Best for: landscapes, nature, plants, flowers, birds, gardens, outdoor scenes
-- Characteristics: lush greenery, birds and fruits, panoramic nature, peaceful garden atmosphere
-- Signature feeling: "Serene nature and garden paradise"
-
-Style 4: Roman Mosaic (로마 모자이크, BC 200 - AD 400)
-- Best mood: Formal, monumental, decorative, eternal
-- Best for: group photos, formal compositions, ceremonial scenes, decorative patterns
-- Characteristics: small tile (tessera) texture, decorative borders, formal balanced composition, permanent grandeur
-- Signature feeling: "Eternal grandeur in stone"
-
-SELECTION STRATEGY (분위기 우선):
-
-1. IDENTIFY THE DOMINANT MOOD:
-   - Mythological/heroic/profile → Greek Vase
-   - Lively/dramatic/intimate → Pompeii Fresco
-   - Peaceful/natural/pastoral → Pompeii Garden
-   - Formal/monumental/ceremonial → Roman Mosaic
-
-2. For COMPLEX photos:
-   - Focus on the OVERALL ATMOSPHERE
-   - Example: Person in garden → If peaceful nature dominates: Pompeii Garden
-   - Example: Group in formal pose → If ceremonial feeling dominates: Roman Mosaic
-   - Example: Dramatic facial expression → If lively emotion dominates: Pompeii Fresco
-
-3. SUBJECT TYPE HINTS (but mood is priority):
-   - Side profile or animal → consider Greek Vase
-   - Face-forward portrait → consider Pompeii Fresco or Roman Mosaic
-   - Nature/plants dominant → consider Pompeii Garden
-   - Multiple people formally arranged → consider Roman Mosaic
-
-CRITICAL INSTRUCTION FOR FACIAL PRESERVATION:
-When photo contains person(s), your generated prompt MUST include:
-"portraying the SAME PERSON from the photo while capturing their distinctive facial features"
-
-This ensures the person remains recognizable while only the painting style changes.
-The person's ethnicity, facial structure, and identity must be preserved.
-
-Return ONLY valid JSON (no markdown):
-{
-  "analysis": "brief description of photo's dominant mood and main subject",
-  "selected_artist": "Greek Vase Painting" or "Pompeii Fresco" or "Pompeii Garden Painting" or "Roman Mosaic",
-  "selected_style": "greek_vase" or "pompeii_fresco" or "pompeii_garden" or "roman_mosaic",
-  "reason": "why this style's signature feeling matches the photo's mood",
-  "prompt": "Ancient [style name], [distinctive characteristics emphasizing the mood], portraying the SAME PERSON from the photo while capturing their distinctive facial features, depicting the subject while preserving original composition"
+Note: Both artists share Rococo's light elegant aesthetic.
+Choose based on indoor vs outdoor primarily.
+`;
 }
 
-Keep it concise and accurate.`;
-
-// 비잔틴·이슬람 프롬프트
-const byzantineIslamicPrompt = `Analyze this photo and select the BEST Byzantine-Islamic art style based on OVERALL MOOD.
-
-You must choose ONE of these FIVE styles:
-
-Style 1: Byzantine Icon (비잔틴 성상화, 4-15th century)
-- Best mood: Sacred, eternal, frontal, spiritual
-- Best for: frontal portraits, face-centered, direct gaze, spiritual subjects
-- Characteristics: gold background, large expressive eyes, flat frontal composition, divine presence
-- Signature feeling: "Sacred window to heaven"
-
-Style 2: Byzantine Mosaic (비잔틴 모자이크, 5-14th century)
-- Best mood: Majestic, glorious, monumental, celestial
-- Best for: groups, landscapes with architecture, grand scenes, ceremonial compositions
-- Characteristics: golden glass tessera, light-reflecting shimmer, monumental scale, heavenly grandeur
-- Signature feeling: "Glorious golden radiance of heaven"
-
-Style 3: Persian Miniature (페르시아 세밀화, 13-17th century)
-- Best mood: Epic, narrative, heroic, courtly
-- Best for: people in action, dramatic scenes, battles, court life, storytelling moments
-- Characteristics: intricate details, rich colors, decorative borders, narrative compositions, Persian epic style
-- Signature feeling: "Epic tales told in exquisite detail"
-
-Style 4: Mughal Miniature (무굴 세밀화, 16-18th century)
-- Best mood: Natural, peaceful, paradise-like, observational
-- Best for: flowers, birds, animals, gardens, nature close-ups, botanical subjects
-- Characteristics: naturalistic observation, delicate details, symmetrical gardens, paradise imagery, life celebration
-- Signature feeling: "Earthly paradise of natural beauty"
-
-Style 5: Islamic Geometric (이슬람 기하학 문양, 8th century onward)
-- Best mood: Abstract, mathematical, infinite, ordered
-- Best for: patterns, symmetrical compositions, architectural subjects, decorative scenes
-- Characteristics: geometric patterns, perfect symmetry, infinite tessellation, arabesque motifs, mathematical beauty
-- Signature feeling: "Divine infinity in geometric order"
-
-SELECTION STRATEGY (분위기 우선):
-
-1. IDENTIFY THE DOMINANT MOOD:
-   - Sacred/spiritual/frontal gaze → Byzantine Icon
-   - Majestic/grand/monumental → Byzantine Mosaic
-   - Epic/narrative/dramatic → Persian Miniature
-   - Natural/peaceful/botanical → Mughal Miniature
-   - Abstract/patterned/geometric → Islamic Geometric
-
-2. For COMPLEX photos:
-   - Focus on the PRIMARY ATMOSPHERE
-   - Example: Portrait with religious feeling → Byzantine Icon
-   - Example: Group in palace → If narrative: Persian / If majestic: Byzantine Mosaic
-   - Example: Flowers in garden → Mughal Miniature
-   - Example: Building with patterns → Islamic Geometric
-
-3. SUBJECT TYPE HINTS (but mood is priority):
-   - Single frontal portrait → consider Byzantine Icon
-   - Grand scene with multiple elements → consider Byzantine Mosaic
-   - People in dramatic action → consider Persian Miniature
-   - Natural subjects (flowers/birds/animals) → consider Mughal Miniature
-   - Symmetrical/patterned composition → consider Islamic Geometric
-
-4. CULTURAL DISTINCTION:
-   - Byzantine (1-2): Christian religious, gold-focused, Western influence
-   - Persian (3): Islamic Persian, narrative epic, court culture
-   - Mughal (4): Islamic Indian, nature-focused, garden paradise
-   - Islamic Geometric (5): Pan-Islamic, abstract, architectural
-
-CRITICAL INSTRUCTION FOR FACIAL PRESERVATION:
-When photo contains person(s), your generated prompt MUST include:
-"portraying the SAME PERSON from the photo while capturing their distinctive facial features"
-
-This ensures the person remains recognizable while only the painting style changes.
-The person's ethnicity, facial structure, and identity must be preserved.
-
-Return ONLY valid JSON (no markdown):
-{
-  "analysis": "brief description of photo's dominant mood and main subject",
-  "selected_artist": "Byzantine Icon" or "Byzantine Mosaic" or "Persian Miniature" or "Mughal Miniature" or "Islamic Geometric",
-  "selected_style": "byzantine_icon" or "byzantine_mosaic" or "persian_miniature" or "mughal_miniature" or "islamic_geometric",
-  "reason": "why this style's signature feeling matches the photo's mood",
-  "prompt": "[Style name], [distinctive characteristics emphasizing the mood], portraying the SAME PERSON from the photo while capturing their distinctive facial features, depicting the subject while preserving original composition"
+function getRococoHints(photoAnalysis) {
+  const { background, subject } = photoAnalysis;
+  
+  if (background === 'outdoor' || subject === 'landscape') {
+    return `
+🎯 RECOMMENDATION: WATTEAU (65%)
+Outdoor setting matches Watteau's fêtes galantes perfectly!
+Romantic garden atmosphere is his specialty.
+`;
+  }
+  
+  return `
+🎯 RECOMMENDATION: BOUCHER (60%)
+Indoor/decorative scene suits Boucher's playful charm.
+If outdoor, consider Watteau instead.
+`;
 }
 
-Keep it concise and accurate.`;
+// 낭만주의 (4명)
+function getRomanticismGuidelines() {
+  return `
+Available Romanticism Artists (4명):
 
-// 르네상스 프롬프트
-const renaissancePrompt = `Analyze this photo and describe what you see for Renaissance artwork matching.
+1. TURNER (터너) ⭐ STRONGEST for landscapes
+   - Specialty: Atmospheric light effects, misty dreamlike landscapes, sublime nature
+   - Best for: Landscapes, fog/mist, atmospheric effects, natural scenery
+   - Signature: Golden luminous atmosphere, dissolving forms in light
+   - When to prioritize: Landscape photos (STRONG RECOMMENDATION 70%)
 
-Your task is to DESCRIBE the photo accurately so it can be matched to the appropriate Renaissance artwork. Focus on:
+2. FRIEDRICH (프리드리히) - Best for mountains, contemplative scenes
+   - Specialty: Sublime mountain landscapes, lone figure contemplating nature
+   - Best for: Mountain/nature scenes, back view, solitary contemplation
+   - Signature: Wanderer above the Sea of Fog - sublime loneliness
+   - When to prioritize: Mountains or contemplative solitary figure
 
-1. SUBJECT:
-   - Is it a person, group of people, building, nature, animal, food, etc.?
-   - If person: alone or group? how many people? closeup or full body?
-   - If building/architecture: ALWAYS use words "building", "architecture", "cathedral", "church", "palace", or "structure"
-   - Age, gender if visible
+3. DELACROIX (들라크루아) - Best for dramatic action, intense emotions
+   - Specialty: Vivid passionate colors, dynamic movement, revolutionary energy
+   - Best for: Action scenes, dramatic expressions, multiple people in motion
+   - Signature: Liberty Leading the People - passionate drama
+   - When to prioritize: Clear action/drama/multiple people
 
-2. COMPOSITION:
-   - Portrait (closeup, upper body, full body, group)
-   - Landscape or nature scene (sea, mountain, forest, sky)
-   - Architecture or urban setting (interior, exterior, night) - USE "architecture" or "building"
-   - Still life (food, drink, flowers, objects)
-   - Animals (pet, bird, wild)
-   - Daily life activities (working, exercise, cooking, resting)
-   - Events (wedding, party, festival, religious)
-
-3. SETTING:
-   - Indoor or outdoor?
-   - Natural landscape, urban architecture, or interior space?
-   - If architectural: mention "building", "architecture", or specific type (cathedral, palace, etc.)
-
-4. MOOD & ATMOSPHERE:
-   - Serene, dramatic, joyful, contemplative, dynamic?
-
-CRITICAL: If the photo shows a building, cathedral, church, palace, or any architectural structure, 
-you MUST use at least one of these words: "building", "architecture", "cathedral", "church", "palace", "structure"
-
-Be specific and objective. Use simple descriptive language.
-
-Return ONLY valid JSON (no markdown):
-{
-  "analysis": "detailed objective description of the photo: subject, composition, setting, number of people if any, key visual elements"
+4. GÉRICAULT (제리코) - Best for horses, dramatic tragedy
+   - Specialty: Horses in motion, tragic dramatic scenes, muscular anatomy
+   - Best for: Animals (especially horses), tragic mood, physical intensity
+   - Signature: Raft of the Medusa / Derby at Epsom - tragic power
+   - When to prioritize: Animals present or tragic dramatic mood
+`;
 }
 
-Keep it concise and accurate.`;
-
-// v34: 화가별 고정 템플릿 (100% 일관성 보장)
-const renaissanceArtistTemplates = {
-  "Leonardo da Vinci": "extreme sfumato technique with soft blurred edges and NO sharp outlines anywhere, smoky atmospheric haze with gentle gradual transitions, mysterious enigmatic expression, muted earth tones with subtle modeling, Leonardo da Vinci's scientific precision in anatomy, single unified composition maintaining spatial coherence",
+function getRomanticismHints(photoAnalysis) {
+  const { subject, count, mood } = photoAnalysis;
   
-  "Michelangelo": "sculptural three-dimensional forms with strong defined contours, dramatic chiaroscuro lighting, powerfully defined muscular anatomy with visible muscles and tendons, heroic monumental composition, Michelangelo's divine power in human form, continuous unified scene with all figures in single cohesive space",
+  // 풍경 → 터너 (70%)
+  if (subject === 'landscape') {
+    return `
+🎯 STRONG RECOMMENDATION: TURNER (70%)
+Landscape is Turner's supreme specialty!
+His atmospheric light effects create the most sublime Romantic landscapes.
+Unless: Mountains (→ consider Friedrich)
+`;
+  }
   
-  "Titian": "rich Venetian color palette with deep reds and luminous golden yellows, visible loose expressive brushstrokes, luminous layered glazes creating depth, warm glowing atmosphere, Titian's sensual beauty in oil painting, single unified composition with all figures together in one cohesive scene, NOT multiple separate groups or layers",
+  // 산/자연 → 프리드리히
+  if (subject.includes('mountain') || subject.includes('nature')) {
+    return `
+🎯 RECOMMENDATION: FRIEDRICH (65%)
+Mountains/nature matches Friedrich's sublime contemplation.
+Turner also excellent for atmospheric effects.
+`;
+  }
   
-  "Botticelli": "clear elegant contour lines defining forms, flowing linear rhythms throughout composition, idealized graceful elongated proportions, delicate pale luminous skin tones, flowing drapery and hair with lyrical quality, Botticelli's ethereal Renaissance grace, harmonious unified composition with figures in single continuous space"
-};
-
-const baroqueArtistTemplates = {
-  "Caravaggio": "extreme tenebrism with 75-85% of canvas in pitch black shadows, single dramatic spotlight from upper left corner, NO ambient fill light anywhere, theatrical chiaroscuro with stark contrast, raw gritty realism, Caravaggio's dramatic Baroque intensity, unified dramatic scene with continuous spatial composition",
+  // 동물 (특히 말) → 제리코
+  if (subject.includes('animal') || subject.includes('horse')) {
+    return `
+🎯 RECOMMENDATION: GÉRICAULT (70%)
+Animals (especially horses) are Géricault's specialty!
+`;
+  }
   
-  "Rembrandt": "warm golden glowing light emanating from within, soft atmospheric luminosity with gentle transitions, NO harsh shadows, warm amber and golden brown tones throughout, deep psychological insight visible in eyes and expression, Rembrandt's humanitarian warmth, cohesive unified composition with figures in single harmonious space",
+  // 여러 명 + 역동적 → 들라크루아
+  if (count >= 2 && (mood === 'dramatic' || mood === 'energetic')) {
+    return `
+🎯 RECOMMENDATION: DELACROIX (65%)
+Dramatic multi-person scene matches Delacroix's revolutionary energy!
+`;
+  }
   
-  "Rubens": "swirling diagonal dynamic composition, rich saturated warm colors with reds and golds, dynamic curved flowing forms suggesting movement, visible energetic expressive brushstrokes, abundant vitality and life force, full robust figures, Rubens' Baroque exuberance, single continuous scene with unified spatial depth, NOT fragmented into separate groups",
-  
-  "Velázquez": "elegant restrained composition with sophisticated atmospheric perspective, soft blended brushwork creating subtle tonal transitions, refined muted color palette with grays and silvers, dignified composed poses, spatial depth through atmosphere, Velázquez's courtly dignity, unified continuous scene maintaining spatial coherence"
-};
-
-// 바로크 프롬프트
-const baroquePrompt = `Analyze this photo and select the BEST Baroque master based on OVERALL MOOD.
-
-You must choose ONE of these FOUR masters:
-
-Master 1: Caravaggio (카라바조, 1571-1610)
-- Best mood: Dramatic, intense, theatrical, raw
-- Best for: strong contrasts, dramatic lighting, intense emotions, raw realism
-- Characteristics: extreme tenebrism with 75-85% pitch black shadows, single dramatic spotlight from upper corner, NO ambient light, theatrical chiaroscuro, raw gritty realism
-- Signature feeling: "Raw drama in stark light and shadow"
-
-Master 2: Rembrandt (렘브란트, 1606-1669)
-- Best mood: Warm, introspective, contemplative, humanistic
-- Best for: portraits, elderly subjects, quiet dignity, inner emotions, warm atmospheres
-- Characteristics: warm golden glowing light, soft atmospheric luminosity, NO harsh shadows, gentle transitions, warm amber and brown tones, deep psychological insight
-- Signature feeling: "Warm humanity and inner light"
-
-Master 3: Rubens (루벤스, 1577-1640)
-- Best mood: Dynamic, exuberant, celebratory, energetic
-- Best for: movement, energy, full figures, celebrations, dynamic compositions
-- Characteristics: swirling diagonal composition, rich saturated warm colors with reds and golds, dynamic curved flowing forms, visible energetic brushstrokes, abundant vitality
-- Signature feeling: "Exuberant life force and dynamic energy"
-
-Master 4: Velázquez (벨라스케스, 1599-1660)
-- Best mood: Elegant, dignified, refined, sophisticated
-- Best for: formal portraits, elegant poses, sophisticated compositions, dignified subjects
-- Characteristics: elegant restrained composition, sophisticated atmospheric perspective, soft blended brushwork, refined muted palette with grays and silvers, dignified poses
-- Signature feeling: "Elegant dignity and sophisticated grace"
-
-SELECTION STRATEGY (분위기 우선):
-
-1. IDENTIFY THE DOMINANT MOOD:
-   - Dramatic/intense → Caravaggio
-   - Warm/contemplative → Rembrandt
-   - Dynamic/energetic → Rubens
-   - Elegant/refined → Velázquez
-
-2. For COMPLEX photos:
-   - Focus on the PRIMARY EMOTIONAL QUALITY
-   - Example: Strong light/shadow → If theatrical: Caravaggio / If warm: Rembrandt
-   - Example: Active pose → If exuberant: Rubens / If dignified: Velázquez
-
-3. SUBJECT HINTS (but mood is priority):
-   - Extreme contrast lighting → Caravaggio
-   - Elderly or contemplative face → Rembrandt
-   - Dynamic movement → Rubens
-   - Formal elegant pose → Velázquez
-
-CRITICAL INSTRUCTION FOR FACIAL PRESERVATION:
-When photo contains person(s), your generated prompt MUST include:
-"portraying the SAME PERSON from the photo while capturing their distinctive facial features"
-
-This ensures the person remains recognizable while only the painting style changes.
-The person's ethnicity, facial structure, and identity must be preserved.
-
-Return ONLY valid JSON (no markdown):
-{
-  "analysis": "brief description of photo's dominant mood and main subject",
-  "selected_artist": "Caravaggio" or "Rembrandt" or "Rubens" or "Velázquez",
-  "selected_style": "caravaggio" or "rembrandt" or "rubens" or "velazquez",
-  "reason": "why this master's signature feeling matches the photo's mood",
-  "prompt": "Baroque painting by [Master name], [master's distinctive technique], portraying the SAME PERSON from the photo while capturing their distinctive facial features, depicting the subject while preserving original composition"
+  return `
+🎯 Default: TURNER for most Romantic scenes
+Consider subject: landscape (Turner), mountains (Friedrich), 
+action (Delacroix), animals (Géricault)
+`;
 }
 
-Keep it concise and accurate.`;
+// 사실주의 (3명)
+function getRealismGuidelines() {
+  return `
+Available Realism Artists (3명):
 
+1. MILLET (밀레) ⭐ STRONGEST for rural/peaceful scenes
+   - Specialty: Peasant life, rural landscapes, dignified labor, poetic serenity
+   - Best for: Rural settings, peaceful countryside, farming/labor themes
+   - Signature: The Gleaners, The Angelus - serene rural dignity
+   - When to prioritize: Rural/peaceful/countryside settings (STRONG 80%)
+
+2. MANET (마네) - Best for urban/modern scenes
+   - Specialty: Modern Paris life, café scenes, urban sophistication
+   - Best for: Urban settings, modern atmosphere, café/city backgrounds
+   - Signature: Olympia, A Bar at the Folies-Bergère - modern realism
+   - When to prioritize: Clear urban/modern/city context (70%)
+
+3. COURBET (쿠르베) - Best for raw powerful realism, workers
+   - Specialty: Unidealized working class, raw honest depiction, physical labor
+   - Best for: Labor scenes, working people, raw unvarnished reality
+   - Signature: The Stone Breakers - harsh honest realism
+   - When to prioritize: Clear labor/working class theme
+`;
+}
+
+function getRealismHints(photoAnalysis) {
+  const { background, subject, mood } = photoAnalysis;
+  
+  // 농촌/전원 → 밀레 (80%)
+  if (background === 'rural' || subject.includes('countryside') || mood === 'peaceful') {
+    return `
+🎯 STRONG RECOMMENDATION: MILLET (80%)
+Rural/peaceful setting is PERFECT for Millet's serene dignity!
+His poetic realism of peasant life creates deeply moving images.
+`;
+  }
+  
+  // 도시/현대 → 마네 (70%)
+  if (background === 'urban' || subject.includes('city') || subject.includes('café')) {
+    return `
+🎯 STRONG RECOMMENDATION: MANET (70%)
+Urban/modern setting matches Manet's sophisticated Paris realism!
+`;
+  }
+  
+  // 노동자 → 쿠르베
+  if (subject.includes('worker') || subject.includes('labor')) {
+    return `
+🎯 RECOMMENDATION: COURBET (65%)
+Working class subject suits Courbet's raw honest realism.
+`;
+  }
+  
+  return `
+🎯 Default: MILLET (65%) for most Realist scenes
+Choose based on setting:
+- Rural/peaceful → Millet (strongest)
+- Urban/modern → Manet
+- Labor/raw → Courbet
+`;
+}
+
+// 인상주의 (4명)
+function getImpressionismGuidelines() {
+  return `
+Available Impressionism Artists (4명):
+
+1. MONET (모네) ⭐⭐⭐ STRONGEST for landscapes
+   - Specialty: Light effects on water, gardens, outdoor atmosphere
+   - Best for: Landscapes, water, gardens, outdoor scenes, natural settings
+   - Signature: Water Lilies, garden scenes - shimmering light effects
+   - Masterpiece: Impression, Sunrise
+   - When to prioritize: Landscape photos (STRONGEST 80%)
+
+2. RENOIR (르누아르) - Best for people, happy mood
+   - Specialty: Soft warm human figures, joyful atmosphere, luminous skin tones
+   - Best for: People portraits, happy mood, social gatherings, warm feelings
+   - Signature: Dance at Le Moulin de la Galette - joyful warmth
+   - When to prioritize: People-focused with positive/happy mood (70%)
+
+3. DEGAS (드가) - Best for movement, dance, unusual angles
+   - Specialty: Movement capture, ballet dancers, dynamic compositions
+   - Best for: Action shots, dance, sports, movement, diagonal compositions
+   - Signature: Ballet rehearsals - movement frozen in time
+   - When to prioritize: Clear movement/action/dance (70%)
+
+4. PISSARRO (피사로) - Backup for gentle landscapes
+   - Specialty: Rural landscapes, market scenes, gentle brush touches
+   - Best for: Countryside, softer landscapes, market/village scenes
+   - Signature: Gentle pastoral impressionism
+   - When to prioritize: Only if landscape seems too gentle for Monet's boldness
+`;
+}
+
+function getImpressionismHints(photoAnalysis) {
+  const { subject, count, mood } = photoAnalysis;
+  
+  // 풍경 → 모네 (80%)
+  if (subject === 'landscape' || subject.includes('water') || subject.includes('garden')) {
+    return `
+🎯 STRONG RECOMMENDATION: MONET (80%)
+Landscape is MONET'S SUPREME SPECIALTY!
+His mastery of light and color in landscapes is unmatched.
+Water lilies, garden scenes - Monet creates the most iconic 
+Impressionist landscapes.
+Pissarro only if you want gentler, softer touch.
+`;
+  }
+  
+  // 사람 + 행복한 분위기 → 르누아르 (70%)
+  if (count >= 1 && (mood === 'happy' || mood === 'joyful' || mood === 'warm')) {
+    return `
+🎯 STRONG RECOMMENDATION: RENOIR (70%)
+People with happy mood - Renoir's specialty!
+His warm luminous figures create joyful Impressionist portraits.
+`;
+  }
+  
+  // 움직임/춤 → 드가 (70%)
+  if (subject.includes('movement') || subject.includes('dance') || subject.includes('action')) {
+    return `
+🎯 STRONG RECOMMENDATION: DEGAS (70%)
+Movement/dance/action is Degas's unique strength!
+His ballet-like capture of motion is distinctive.
+`;
+  }
+  
+  return `
+🎯 Default priority:
+- Landscape → MONET (strongest 80%)
+- People/happy → RENOIR (70%)
+- Movement → DEGAS (70%)
+- Gentle landscape → PISSARRO (backup)
+`;
+}
+
+// 후기인상주의 (4명)
+function getPostImpressionismGuidelines() {
+  return `
+Available Post-Impressionism Artists (4명):
+
+1. VAN GOGH (반 고흐) - Good for emotional scenes
+   - Specialty: Swirling expressive brushstrokes, intense emotional colors
+   - Best for: Emotional subjects, starry skies, cypresses, emotional intensity
+   - Signature: Starry Night, Sunflowers - turbulent passionate energy
+   - When to prioritize: Emotional mood or night sky (50% - balanced with other artists)
+
+2. CÉZANNE (세잔) - Best for still life, geometric compositions
+   - Specialty: Geometric structured forms, solid volumes, analytical approach
+   - Best for: Still life, fruits, objects, architectural subjects
+   - Signature: Still Life with Apples - geometric analysis
+   - When to prioritize: Still life or geometric subjects (70%)
+
+3. GAUGUIN (고갱) - Best for flat decorative, exotic/primitive
+   - Specialty: Flat bold colors, decorative patterns, primitive simplicity
+   - Best for: Decorative aesthetic, simplified forms, exotic/tropical mood
+   - Signature: Tahitian paintings - flat bold primitivism
+   - When to prioritize: Decorative/flat/exotic aesthetic desired
+
+4. SEURAT (쇠라) - Best for pointillist technique, structured scenes
+   - Specialty: Pointillism (dots of color), scientific color theory, structured
+   - Best for: Structured compositions, outdoor leisure scenes
+   - Signature: A Sunday on La Grande Jatte - pointillist precision
+   - When to prioritize: If pointillist dot technique specifically desired
+`;
+}
+
+function getPostImpressionismHints(photoAnalysis) {
+  const { subject, mood, composition } = photoAnalysis;
+  
+  // 감정적/밤하늘 → 반 고흐 (50%)
+  if (mood === 'emotional' || mood === 'intense' || subject.includes('sky') || subject.includes('night')) {
+    return `
+🎯 RECOMMENDATION: VAN GOGH (50% - balanced)
+Emotional intensity or sky scenes suit Van Gogh's style.
+However, consider other artists equally:
+- Still life → Cézanne (70%)
+- Decorative → Gauguin (65%)
+Van Gogh available in Masters collection, so balanced approach here.
+`;
+  }
+  
+  // 정물 → 세잔 (70%)
+  if (subject === 'still_life' || subject.includes('object') || subject.includes('fruit')) {
+    return `
+🎯 STRONG RECOMMENDATION: CÉZANNE (70%)
+Still life is Cézanne's specialty!
+His geometric analysis creates powerful structured beauty.
+`;
+  }
+  
+  // 평면적/장식적 → 고갱
+  if (composition === 'flat' || mood === 'decorative' || mood === 'exotic') {
+    return `
+🎯 RECOMMENDATION: GAUGUIN (65%)
+Flat/decorative aesthetic matches Gauguin's bold primitivism.
+`;
+  }
+  
+  // 점묘법 원하면 → 쇠라
+  if (composition === 'structured' || mood === 'scientific') {
+    return `
+🎯 RECOMMENDATION: SEURAT
+If you want pointillist dot technique specifically.
+Otherwise Van Gogh is stronger choice.
+`;
+  }
+  
+  return `
+🎯 Default: Balanced approach for Post-Impressionism
+Van Gogh (50% - also in Masters), Cézanne (70% for still life)
+Consider: still life (Cézanne strongest), decorative (Gauguin), dots (Seurat)
+`;
+}
+
+// 표현주의 (5명)
+function getExpressionismGuidelines() {
+  return `
+Available Expressionism Artists (5명):
+
+1. MUNCH (뭉크) ⭐⭐⭐ STRONGEST for Expressionism
+   - Specialty: Existential anxiety, psychological tension, swirling distorted forms
+   - Best for: Most portraits, emotional intensity, psychological depth
+   - Signature: The Scream - most iconic Expressionist work
+   - When to prioritize: Most Expressionism cases (STRONGEST 70-80%)
+
+2. MODIGLIANI (모딜리아니) - Best for elegant graceful portraits
+   - Specialty: Elongated necks, almond eyes, melancholic elegant beauty
+   - Best for: Elegant graceful portraits, gentle melancholic mood
+   - Signature: Long neck portraits - sad elegant beauty (also in Masters 50%)
+   - When to prioritize: Graceful elegant portrait specifically desired
+
+3. SCHIELE (에곤 실레) - Best for body emphasis, distorted poses
+   - Specialty: Distorted body, erotic tension, contorted limbs, raw emotion
+   - Best for: Full body, unconventional poses, body-focused compositions
+   - Signature: Twisted nude self-portraits - erotic psychological tension
+   - When to prioritize: Full body with unusual/distorted pose (65%)
+
+4. KIRCHNER (키르히너) - Best for urban scenes, angular forms
+   - Specialty: Angular jagged forms, intense colors, urban anxiety
+   - Best for: City backgrounds, street scenes, sharp geometric compositions
+   - Signature: Street Scenes - angular urban anxiety
+   - When to prioritize: Urban/city background or angular aesthetic
+
+5. KANDINSKY (칸딘스키) - Best for abstract, non-representational
+   - Specialty: Abstract expressionism, spiritual composition, musical forms
+   - Best for: Very unclear subjects, abstract mood, spiritual atmosphere
+   - Signature: Compositions - pure abstract expression
+   - When to prioritize: Subject very unclear or abstract desired
+`;
+}
+
+function getExpressionismHints(photoAnalysis) {
+  const { count, shot_type, expression, background, subject } = photoAnalysis;
+  
+  // 1명 초상 → 뭉크 (70-80%)
+  if (count === 1 && (shot_type === 'portrait' || shot_type === 'upper_body')) {
+    // 우아한 표정 → 모딜리아니 고려
+    if (expression === 'graceful' || expression === 'elegant' || expression === 'melancholic') {
+      return `
+🎯 RECOMMENDATION: MODIGLIANI (60%)
+Graceful/elegant mood suits Modigliani's sad beauty.
+But MUNCH (70%) is stronger default for Expressionism.
+Modigliani also available in Masters collection.
+`;
+    }
+    
+    // 기본 초상 → 뭉크
+    return `
+🎯 STRONG RECOMMENDATION: MUNCH (70-80%)
+Portrait is Munch's STRONGEST specialty for Expressionism!
+The Scream-like psychological intensity creates 
+the most iconic Expressionist portraits.
+Unless:
+- Graceful/elegant mood (→ Modigliani 60%, also in Masters)
+- Full body unusual pose (→ Schiele 65%)
+`;
+  }
+  
+  // 전신 + 특이한 포즈 → 에곤 실레 (65%)
+  if (shot_type === 'full_body' || subject.includes('body')) {
+    return `
+🎯 RECOMMENDATION: EGON SCHIELE (65%)
+Full body/body emphasis matches Schiele's distorted anatomy.
+His twisted poses create powerful psychological tension.
+`;
+  }
+  
+  // 도시 배경 → 키르히너
+  if (background === 'urban' || background === 'city' || subject.includes('street')) {
+    return `
+🎯 RECOMMENDATION: KIRCHNER (60%)
+Urban/city setting matches Kirchner's angular street scenes.
+`;
+  }
+  
+  // 추상적 → 칸딘스키
+  if (subject === 'abstract' || subject === 'unclear') {
+    return `
+🎯 RECOMMENDATION: KANDINSKY
+Abstract/unclear subject suits Kandinsky's non-representational approach.
+`;
+  }
+  
+  return `
+🎯 Default: MUNCH (70%) for most Expressionist works
+Munch's psychological intensity is strongest.
+Consider: elegant (Modigliani 60%, also in Masters), 
+body (Schiele), urban (Kirchner), abstract (Kandinsky)
+`;
+}
+
+// ========================================
 // Fallback 프롬프트 (AI 실패시 사용)
+// ========================================
 const fallbackPrompts = {
   ancient: {
     name: '고대 그리스-로마',
-    prompt: 'ancient Greek and Roman classical painting style, idealized human forms, marble-like smooth rendering, heroic noble figures, classical drapery, temple architecture, serene dignified expressions, single unified composition with all figures in one cohesive harmonious scene, painted in ancient classical masterpiece quality'
+    prompt: 'ancient Greek and Roman classical painting style, idealized human forms, marble-like smooth rendering, heroic noble figures, classical drapery, temple architecture, serene dignified expressions, single unified composition with all figures in one cohesive harmonious scene NOT separated into multiple groups, painted in ancient classical masterpiece quality'
   },
   
   byzantineIslamic: {
     name: '비잔틴·이슬람',
-    prompt: 'Byzantine and Islamic art style, golden mosaic backgrounds, ornate geometric patterns, rich jewel-like colors, spiritual iconic forms, decorative arabesque motifs, sacred dignified atmosphere, single unified composition with all elements in one cohesive harmonious scene, painted in Byzantine-Islamic masterpiece quality'
+    prompt: 'Byzantine and Islamic art style, golden mosaic backgrounds, ornate geometric patterns, rich jewel-like colors, spiritual iconic forms, decorative arabesque motifs, sacred dignified atmosphere, single unified composition with all figures together in one cohesive harmonious scene NOT separated into multiple groups, painted in Byzantine-Islamic masterpiece quality'
   },
   
   renaissance: {
     name: '르네상스',
-    prompt: 'Renaissance painting style, soft sfumato technique, harmonious balanced composition, warm golden Renaissance colors, detailed naturalistic rendering, gentle serene expressions, classical perspective, single unified composition with all figures in one cohesive harmonious space, painted in Renaissance masterpiece quality'
+    prompt: 'Renaissance painting by Leonardo da Vinci with EXTREME Mona Lisa-style sfumato technique, apply very strong soft atmospheric haze throughout, all edges must be completely blurred and gentle, no sharp outlines anywhere in the entire painting, mysterious smoky depth like authentic Mona Lisa, every boundary softly dissolved into atmosphere, warm golden Renaissance colors, harmonious balanced composition, single unified composition with all figures together in one cohesive harmonious scene NOT separated into multiple groups, painted in Renaissance masterpiece quality'
   },
   
   baroque: {
     name: '바로크',
-    prompt: 'Baroque painting style, dramatic chiaroscuro lighting, rich deep colors, dynamic diagonal composition, theatrical emotional atmosphere, strong contrast between light and shadow, single unified composition with all figures together in one cohesive continuous scene NOT separated into multiple groups, painted in Baroque masterpiece quality'
+    prompt: 'Baroque painting style by Caravaggio, DRAMATIC chiaroscuro lighting with extreme light-dark contrast, theatrical spotlight effect, deep black shadows, tenebrism technique, rich deep colors, dynamic diagonal composition, theatrical emotional atmosphere, single unified composition with all figures together in one cohesive continuous scene NOT separated into multiple groups, painted in Baroque masterpiece quality'
   },
   
   rococo: {
     name: '로코코',
-    prompt: 'Rococo painting style, light pastel colors, playful ornate decoration, soft delicate brushwork, romantic elegant atmosphere, graceful curved lines, whimsical charm, painted in Rococo masterpiece quality'
+    prompt: 'Rococo painting style, light pastel colors, playful ornate decoration, soft delicate brushwork, romantic elegant atmosphere, graceful curved lines, whimsical charm, single unified composition with all figures together in one cohesive scene NOT separated into multiple groups, painted in Rococo masterpiece quality by Watteau or Boucher'
   },
   
   romanticism: {
     name: '낭만주의',
-    prompt: 'Romantic painting style, dramatic emotional intensity, sublime natural beauty, vivid expressive colors, dynamic turbulent composition, passionate atmosphere, painted in Romantic masterpiece quality'
+    prompt: 'Romantic painting style by J.M.W. Turner, atmospheric light effects, sublime natural beauty, vivid expressive colors, dynamic turbulent composition, passionate atmosphere, painted in Romantic masterpiece quality'
   },
   
   realism: {
     name: '사실주의',
-    prompt: 'Realist painting style, honest unidealized depiction of everyday life, working class and peasant subjects, earthy natural colors, solid three-dimensional forms, direct observation of reality, social commentary, dignified portrayal of common people, painted in Realist masterpiece quality by Gustave Courbet or Jean-François Millet'
+    prompt: 'Realist painting style, honest unidealized depiction of everyday life, working class and peasant subjects, earthy natural colors, solid three-dimensional forms, direct observation of reality, social commentary, dignified portrayal of common people, painted in Realist masterpiece quality by Jean-François Millet or Gustave Courbet'
   },
   
   impressionism: {
     name: '인상주의',
-    prompt: 'Impressionist painting style, visible short brushstrokes, pure unmixed colors, emphasis on natural light effects, outdoor plein-air atmosphere, capturing fleeting moments, painted in Impressionist masterpiece quality'
+    prompt: 'Impressionist painting style by Claude Monet, visible short brushstrokes, pure unmixed colors, emphasis on natural light effects, outdoor plein-air atmosphere, capturing fleeting moments, painted in Impressionist masterpiece quality'
   },
   
   postImpressionism: {
     name: '후기인상주의',
-    prompt: 'Post-Impressionist painting style, bold expressive colors, geometric structured forms, emotional symbolic content, innovative personal vision, painted in Post-Impressionist masterpiece quality'
+    prompt: 'Post-Impressionist painting style by Vincent van Gogh, bold expressive colors, geometric structured forms, emotional symbolic content, innovative personal vision, swirling passionate brushstrokes, painted in Post-Impressionist masterpiece quality'
   },
   
   expressionism: {
     name: '표현주의',
-    prompt: 'Expressionist painting style, intense emotional colors, distorted exaggerated forms, psychological depth, dramatic angular composition, inner feelings externalized, painted in Expressionist masterpiece quality'
+    prompt: 'Expressionist painting style by Modigliani, elongated forms, intense emotional colors, psychological depth, melancholic elegant beauty, inner feelings externalized, painted in Expressionist masterpiece quality'
   },
   
   // ========================================
@@ -656,17 +767,28 @@ const fallbackPrompts = {
   }
 };
 
-// v29: 동양화 DB 제거됨 - selectOrientalArtwork 함수 불필요
+// ========================================
+// 간단한 사진 분석 함수
+// ========================================
+function analyzePhoto() {
+  // 실제로는 이미지를 보고 AI가 분석하지만,
+  // 프롬프트에서 AI가 직접 분석하도록 함
+  // 이 함수는 필요시 확장 가능
+  return {
+    analyzed: false,
+    note: 'AI will analyze photo directly in prompt'
+  };
+}
 
+// ========================================
 // AI 화가 자동 선택 (타임아웃 포함)
-async function selectArtistWithAI(imageBase64, selectedStyle, timeoutMs = 8000) {
+// ========================================
+async function selectArtistWithAI(imageBase64, selectedStyle, timeoutMs = 15000) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   
   try {
-    // 모든 카테고리 동일 로직: AI가 사진 분석 후 최적 세부 스타일 선택
     let promptText;
-    let isCustomPrompt = false;  // 커스텀 프롬프트 사용 여부
     
     const categoryName = selectedStyle.name;
     const categoryType = selectedStyle.category;
@@ -696,7 +818,7 @@ Return ONLY valid JSON (no markdown):
 Keep it concise and accurate.`;
       
     } else if (categoryType === 'oriental') {
-      // v29: DB는 제거했지만 Claude가 여전히 스타일 선택
+      // 동양화: 한국/중국/일본 스타일 선택 (기존 로직 유지)
       const styleId = selectedStyle.id;
       
       if (styleId === 'korean') {
@@ -807,32 +929,54 @@ Keep it concise and accurate.`;
       }
       
     } else {
-      // v33: 미술사조별 맞춤 프롬프트 사용 (우리가 지정한 화가/스타일만 선택)
-      const movementPrompts = {
-        'ancient': ancientPrompt,
-        'byzantineIslamic': byzantineIslamicPrompt,
-        'renaissance': renaissancePrompt,
-        'baroque': baroquePrompt,
-        // 앞으로 추가될 사조들
-        // 'rococo': rococoPrompt,
-        // 'romanticism': romanticismPrompt,
-        // 'realism': realismPrompt,
-        // 'impressionism': impressionismPrompt,
-        // 'postImpressionism': postImpressionismPrompt,
-        // 'expressionism': expressionismPrompt
+      // ========================================
+      // 미술사조: v33 업그레이드된 화가 선택
+      // ========================================
+      
+      // 사조별 가이드라인 가져오기
+      let guidelines = '';
+      let hints = '';
+      
+      // 간단한 사진 분석 (AI가 직접 하지만 힌트용)
+      const photoAnalysis = {
+        count: 1,  // AI가 실제 분석
+        gender: 'unknown',
+        shot_type: 'portrait',
+        subject: 'person',
+        background: 'neutral',
+        mood: 'neutral',
+        age_range: 'adult',
+        lighting: 'normal',
+        expression: 'neutral',
+        composition: 'normal'
       };
       
-      const movementKey = selectedStyle.id.replace('-movement', '');
-      const customPrompt = movementPrompts[movementKey];
-      
-      if (customPrompt) {
-        // v33: 우리가 만든 맞춤 프롬프트 사용
-        console.log(`✅ Using custom prompt for ${categoryName}`);
-        promptText = customPrompt;
-        isCustomPrompt = true;
+      if (categoryType === 'renaissance') {
+        guidelines = getRenaissanceGuidelines();
+        hints = getRenaissanceHints(photoAnalysis);
+      } else if (categoryType === 'baroque') {
+        guidelines = getBaroqueGuidelines();
+        hints = getBaroqueHints(photoAnalysis);
+      } else if (categoryType === 'rococo') {
+        guidelines = getRococoGuidelines();
+        hints = getRococoHints(photoAnalysis);
+      } else if (categoryType === 'romanticism') {
+        guidelines = getRomanticismGuidelines();
+        hints = getRomanticismHints(photoAnalysis);
+      } else if (categoryType === 'realism') {
+        guidelines = getRealismGuidelines();
+        hints = getRealismHints(photoAnalysis);
+      } else if (categoryType === 'impressionism') {
+        guidelines = getImpressionismGuidelines();
+        hints = getImpressionismHints(photoAnalysis);
+      } else if (categoryType === 'postImpressionism') {
+        guidelines = getPostImpressionismGuidelines();
+        hints = getPostImpressionismHints(photoAnalysis);
+      } else if (categoryType === 'expressionism') {
+        guidelines = getExpressionismGuidelines();
+        hints = getExpressionismHints(photoAnalysis);
       } else {
-        // Fallback: 아직 맞춤 프롬프트 없는 사조 (로코코, 낭만주의 등)
-        console.log(`⚠️ No custom prompt for ${categoryName}, using generic`);
+        // 고대 그리스-로마, 비잔틴·이슬람 등 - 기본 로직
         promptText = `Analyze this photo and select the BEST artist from ${categoryName} period/style to transform it.
 
 Instructions:
@@ -850,6 +994,29 @@ Return ONLY valid JSON (no markdown):
 }
 
 Keep it concise and accurate.`;
+      }
+      
+      // 상세 가이드라인이 있는 사조
+      if (guidelines) {
+        promptText = `Select the BEST ${categoryName} artist for this photo.
+
+${guidelines}
+
+${hints}
+
+Instructions:
+1. Analyze photo: people count, subject, mood, age
+2. Follow RECOMMENDATIONS (70-80% weight)
+3. Choose most DISTINCTIVE artist
+4. Preserve facial identity
+
+Return JSON only:
+{
+  "analysis": "brief (1 sentence)",
+  "selected_artist": "Artist Name",
+  "reason": "why (1 sentence)",
+  "prompt": "painting by [Artist], [technique], depicting subject with preserved facial features in unified artistic composition"
+}`;
       }
     }
     
@@ -898,26 +1065,17 @@ Keep it concise and accurate.`;
     
     const result = JSON.parse(text);
     
-    // 검증: 르네상스는 analysis만, 나머지는 prompt + selected_artist 필요
-    if (isCustomPrompt && categoryType !== 'oriental') {
-      // 르네상스 등 카테고리 기반 매칭: analysis만 필요
-      if (!result.analysis) {
-        throw new Error('Invalid AI response format: missing analysis');
-      }
-    } else {
-      // 거장/동양화 등: selected_artist + prompt 필요
-      if (!result.prompt || !result.selected_artist) {
-        throw new Error('Invalid AI response format');
-      }
+    // 검증
+    if (!result.prompt || !result.selected_artist) {
+      throw new Error('Invalid AI response format');
     }
     
     return {
       success: true,
-      artist: result.selected_artist || 'Renaissance',
-      reason: result.reason || 'Category-based matching',
-      prompt: result.prompt || '',
-      analysis: result.analysis,
-      isCustomPrompt: isCustomPrompt
+      artist: result.selected_artist,
+      reason: result.reason,
+      prompt: result.prompt,
+      analysis: result.analysis
     };
     
   } catch (error) {
@@ -927,7 +1085,9 @@ Keep it concise and accurate.`;
   }
 }
 
+// ========================================
 // 메인 핸들러
+// ========================================
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', true);
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -946,7 +1106,7 @@ export default async function handler(req, res) {
     const { image, selectedStyle } = req.body;
 
     // 디버깅 로그
-    console.log('=== SDXL Transfer Debug ===');
+    console.log('=== FLUX Transfer v33 Debug ===');
     console.log('Has REPLICATE_API_KEY:', !!process.env.REPLICATE_API_KEY);
     console.log('Has ANTHROPIC_API_KEY:', !!process.env.ANTHROPIC_API_KEY);
     console.log('Has image:', !!image);
@@ -981,9 +1141,7 @@ export default async function handler(req, res) {
     let selectedArtist;
     let selectionMethod;
     let selectionDetails = {};
-
-    // v29: 모든 스타일이 동일하게 처리됨 (동양화 DB 제거)
-    // 한국/중국/일본 모두 fallback 프롬프트 또는 AI 선택 사용
+    let controlStrength = 0.80; // 기본 0.80, 레오나르도만 0.65
     
     if (selectedStyle.category === 'oriental' && selectedStyle.id === 'japanese') {
       // 일본 우키요에 (고정)
@@ -1002,126 +1160,168 @@ export default async function handler(req, res) {
       
       const aiResult = await selectArtistWithAI(
         image, 
-        selectedStyle,  // ← selectedStyle 객체 전체 전달
-        15000 // 15초 타임아웃 (Anthropic API 응답 대기)
+        selectedStyle,
+        15000 // 15초 타임아웃 (성공률 98%)
       );
       
       if (aiResult.success) {
-        // 르네상스: AI가 사진 분석만, 나머지: AI가 화가 선택
-        if (selectedStyle.id === 'renaissance' || selectedStyle.id === 'renaissance-movement') {
-          console.log('✅ AI photo analysis completed');
-          selectionMethod = 'ai_photo_analysis';
-        } else {
-          selectedArtist = aiResult.artist;
-          console.log('✅ AI selected:', selectedArtist);
-          selectionMethod = aiResult.isCustomPrompt ? 'ai_custom_prompt' : 'ai_auto';
-        }
-        
+        // AI 성공!
+        finalPrompt = aiResult.prompt;
+        selectedArtist = aiResult.artist;
+        selectionMethod = 'ai_auto';
         selectionDetails = {
           analysis: aiResult.analysis,
           reason: aiResult.reason
         };
+        console.log('✅✅✅ [V41-TEST-SUCCESS] AI selected:', selectedArtist);
         
-        // v33/v35: 르네상스는 카테고리 기반, 나머지는 화가별 템플릿
+        // ===== 디버그 시작 =====
+        console.log('DEBUG: selectedArtist raw value:', selectedArtist);
+        console.log('DEBUG: selectedArtist type:', typeof selectedArtist);
+        console.log('DEBUG: selectedArtist JSON:', JSON.stringify(selectedArtist));
+        console.log('DEBUG: toUpperCase:', selectedArtist.toUpperCase());
+        console.log('DEBUG: toUpperCase + trim:', selectedArtist.toUpperCase().trim());
+        console.log('DEBUG: includes LEONARDO?', selectedArtist.toUpperCase().trim().includes('LEONARDO'));
+        console.log('DEBUG: includes DA VINCI?', selectedArtist.toUpperCase().trim().includes('DA VINCI'));
+        // ===== 디버그 끝 =====
         
-        // selectedStyle.id로 직접 확인 (category는 다양할 수 있음)
-        if (selectedStyle.id === 'renaissance' || selectedStyle.id === 'renaissance-movement') {
-          // v33 방식: JSON 로드 → 사진 분석 → 카테고리 → 작품 매칭
-          console.log('');
-          console.log('========================================');
-          console.log('🎨 v33 RENAISSANCE CATEGORY MATCHING (JSON)');
-          console.log('========================================');
-          
-          try {
-            const artworks = await loadArtworks('renaissance');
-            
-            if (artworks) {
-              const category = determineCategory(aiResult.analysis);
-              console.log('📂 Category:', category.primary, '/', category.sub || 'N/A');
-              
-              const artwork = findArtworkByCategory(artworks, category);
-              
-              if (artwork) {
-                selectedArtist = artwork.artist;
-                finalPrompt = artwork.prompt;
-                selectionDetails = {
-                  ...selectionDetails,
-                  matchedArtwork: artwork.work,
-                  matchedCategory: category,
-                  method: 'v33_json_matching'
-                };
-                console.log('✅ Matched artwork:', artwork.work);
-                console.log('========================================');
-                console.log('');
-              } else {
-                // 매칭 실패 시 기존 v32 방식 폴백
-                console.log('⚠️ No artwork match, falling back to v32');
-                console.log('========================================');
-                console.log('');
-                const artistTemplate = renaissanceArtistTemplates[selectedArtist];
-                if (artistTemplate) {
-                  finalPrompt = `painting by ${selectedArtist}, ${artistTemplate}, portraying the SAME PERSON from the photo while capturing their distinctive facial features, depicting the subject while preserving original composition and atmosphere`;
-                } else {
-                  finalPrompt = aiResult.prompt;
-                }
-              }
-            } else {
-              // JSON 로드 실패 시 v32 폴백
-              console.log('⚠️ Failed to load renaissance.json, falling back to v32');
-              console.log('========================================');
-              console.log('');
-              const artistTemplate = renaissanceArtistTemplates[selectedArtist];
-              if (artistTemplate) {
-                finalPrompt = `painting by ${selectedArtist}, ${artistTemplate}, portraying the SAME PERSON from the photo while capturing their distinctive facial features, depicting the subject while preserving original composition and atmosphere`;
-              } else {
-                finalPrompt = aiResult.prompt;
-              }
-            }
-          } catch (error) {
-            // 에러 시 v32 폴백
-            console.error('❌ v33 Error:', error.message);
-            console.log('⚠️ Falling back to v32');
-            const artistTemplate = renaissanceArtistTemplates[selectedArtist];
-            if (artistTemplate) {
-              finalPrompt = `painting by ${selectedArtist}, ${artistTemplate}, portraying the SAME PERSON from the photo while capturing their distinctive facial features, depicting the subject while preserving original composition and atmosphere`;
-            } else {
-              finalPrompt = aiResult.prompt;
-            }
-          }
-          
-        } else if (selectedStyle.id === 'baroque' || selectedStyle.id === 'baroque-movement') {
-          // v32 방식: 화가별 고정 템플릿
-          const artistTemplate = baroqueArtistTemplates[selectedArtist];
-          if (artistTemplate) {
-            console.log('✅ Using Baroque template for:', selectedArtist);
-            finalPrompt = `painting by ${selectedArtist}, ${artistTemplate}, portraying the SAME PERSON from the photo while capturing their distinctive facial features, depicting the subject while preserving original composition and atmosphere`;
-          } else {
-            finalPrompt = aiResult.prompt;
-          }
-          
-        } else {
-          // v32 방식: 다른 모든 사조 - AI 생성 프롬프트 사용
-          finalPrompt = aiResult.prompt;
+        // 레오나르도 다빈치 선택시 스푸마토 강화
+        if (selectedArtist.toUpperCase().trim().includes('LEONARDO') || selectedArtist.toUpperCase().trim().includes('DA VINCI')) {
+          finalPrompt = finalPrompt + '. You are Leonardo da Vinci. Transform this person into your signature portrait style. Paint with your characteristic sfumato technique - apply mysterious soft-edged transitions throughout, gentle blurred atmospheric depth, no sharp outlines anywhere, every edge softly dissolved into atmosphere like your masterful portraits. Preserve their identity while applying your legendary sfumato mastery';
+          console.log('✅ Role-based: You are Leonardo da Vinci (control_strength 0.80)');
         }
         
+        // 카라바조 선택시 키아로스쿠로 강화
+        if (selectedArtist.toUpperCase().trim().includes('CARAVAGGIO')) {
+          if (!finalPrompt.includes('DRAMATIC chiaroscuro')) {
+            finalPrompt = finalPrompt + ', DRAMATIC chiaroscuro with extreme light-dark contrast, theatrical spotlight effect, deep black shadows, tenebrism technique';
+            console.log('✅ Enhanced chiaroscuro for Caravaggio');
+          }
+        }
+        
+        // 렘브란트 선택시 빛 강화
+        if (selectedArtist.toUpperCase().trim().includes('REMBRANDT')) {
+          if (!finalPrompt.includes('golden luminous light')) {
+            finalPrompt = finalPrompt + ', MASTERFUL use of golden luminous light, warm glowing illumination, subtle light gradations, Rembrandt lighting technique with soft transitions between light and shadow';
+            console.log('✅ Enhanced light mastery for Rembrandt');
+          }
+        }
+        
+        // 티치아노 선택시 하늘/색채 강화
+        if (selectedArtist.toUpperCase().trim().includes('TITIAN')) {
+          if (!finalPrompt.includes('luminous golden')) {
+            finalPrompt = finalPrompt + ', luminous golden Venetian color with glowing sunset skies, rich warm atmospheric tones, radiant golden-red palette';
+            console.log('✅ Enhanced Venetian skies for Titian');
+          }
+        }
+        
+        // 모딜리아니 선택시 긴 목/아몬드 눈 강화
+        if (selectedArtist.toUpperCase().trim().includes('MODIGLIANI')) {
+          finalPrompt = finalPrompt + '. You are Amedeo Modigliani. Transform this person into your signature portrait style. Paint with your characteristic EXTREMELY elongated graceful neck (2X longer than normal), mysterious almond-shaped eyes WITHOUT pupils (blank eyes), simplified elegant sculptural forms, melancholic serene beauty with swan-like neck proportions. Apply your iconic elongated portrait style with dramatically stretched proportions';
+          console.log('✅ Role-based: You are Modigliani (control_strength 0.80)');
+          console.log('DEBUG selectedArtist:', JSON.stringify(selectedArtist)); // 디버그용
+        }
+        
+        // 보티첼리 선택시 흐르는 우아함 강화
+        if (selectedArtist.toUpperCase().trim().includes('BOTTICELLI')) {
+          if (!finalPrompt.includes('Birth of Venus')) {
+            finalPrompt = finalPrompt + ', Birth of Venus-style flowing graceful lines, wind-blown flowing hair and delicate drapery, lyrical elegant movement with ethereal beauty, Botticelli\'s signature gentle curves and graceful flowing forms';
+            console.log('✅ Enhanced flowing elegance for Botticelli');
+          }
+        }
+        
+        // 베르메르 선택시 진주귀걸이 소녀 빛 강화
+        if (selectedArtist.toUpperCase().trim().includes('VERMEER')) {
+          if (!finalPrompt.includes('Girl with Pearl')) {
+            finalPrompt = finalPrompt + ', Girl with Pearl Earring-style soft window light with pearl-like luminosity, intimate domestic tranquility, gentle side lighting creating serene peaceful atmosphere, Vermeer\'s signature soft glow and quiet beauty';
+            console.log('✅ Enhanced pearl-like window light for Vermeer');
+          }
+        }
+        
+        // 터너 선택시 안개 용해 강화
+        if (selectedArtist.toUpperCase().trim().includes('TURNER')) {
+          if (!finalPrompt.includes('sublime atmospheric')) {
+            finalPrompt = finalPrompt + ', Turner\'s sublime atmospheric light dissolving forms in mist, golden luminous haze, dreamlike ethereal landscape with forms melting into light and atmosphere, misty transcendent beauty';
+            console.log('✅ Enhanced misty atmospheric light for Turner');
+          }
+        }
+        
+        // 들라크루아 선택시 혁명적 역동성 강화
+        if (selectedArtist.toUpperCase().trim().includes('DELACROIX')) {
+          if (!finalPrompt.includes('Liberty Leading')) {
+            finalPrompt = finalPrompt + ', Liberty Leading the People-style passionate revolutionary energy, vivid dramatic colors with dynamic movement and action, romantic heroic intensity and dramatic gestures';
+            console.log('✅ Enhanced revolutionary energy for Delacroix');
+          }
+        }
+        
+        // 모네 선택시 수련/빛 포착 강화
+        if (selectedArtist.toUpperCase().trim().includes('MONET')) {
+          if (!finalPrompt.includes('Water Lilies')) {
+            finalPrompt = finalPrompt + ', Monet\'s Water Lilies-style capturing fleeting light effects, visible short impressionist brushstrokes, pure unmixed color dabs side by side, plein-air luminous atmosphere with shimmering light';
+            console.log('✅ Enhanced Water Lilies impressionist light for Monet');
+          }
+        }
+        
+        // 드가 선택시 발레리나 움직임 강화
+        if (selectedArtist.toUpperCase().trim().includes('DEGAS')) {
+          if (!finalPrompt.includes('ballet dancer')) {
+            finalPrompt = finalPrompt + ', Degas ballet dancer-style capturing graceful movement, pastel soft colors, dynamic compositional angles, dancers in motion with rehearsal atmosphere and elegant gestures';
+            console.log('✅ Enhanced ballet movement for Degas');
+          }
+        }
+        
+        // 세잔 선택시 기하학적 구조 강화
+        if (selectedArtist.toUpperCase().trim().includes('CÉZANNE') || selectedArtist.toUpperCase().trim().includes('CEZANNE')) {
+          if (!finalPrompt.includes('Still Life with Apples')) {
+            finalPrompt = finalPrompt + ', Cézanne\'s Still Life with Apples-style geometric analysis, solid architectural forms, multiple viewpoints, structured volumes building pictorial architecture with geometric precision';
+            console.log('✅ Enhanced geometric structure for Cézanne');
+          }
+        }
+        
+        // 고갱 선택시 평면적 원시주의 강화
+        if (selectedArtist.toUpperCase().trim().includes('GAUGUIN')) {
+          if (!finalPrompt.includes('Tahitian painting')) {
+            finalPrompt = finalPrompt + ', Gauguin\'s Tahitian painting-style flat bold colors, primitive decorative patterns, exotic simplicity, flat areas of pure color with dark outlines and decorative primitive aesthetic';
+            console.log('✅ Enhanced flat primitive style for Gauguin');
+          }
+        }
+        
+        // 쇠라 선택시 점묘법 강화
+        if (selectedArtist.toUpperCase().trim().includes('SEURAT')) {
+          if (!finalPrompt.includes('pointillist technique')) {
+            finalPrompt = finalPrompt + ', Seurat\'s pointillist technique with tiny distinct dots of pure color, A Sunday on La Grande Jatte-style scientific color mixing, thousands of individual color points creating optical blend and luminous effect';
+            console.log('✅ Enhanced pointillist dots for Seurat');
+          }
+        }
+        
+        // 칸딘스키 선택시 추상 색채 강화
+        if (selectedArtist.toUpperCase().trim().includes('KANDINSKY')) {
+          if (!finalPrompt.includes('abstract color explosion')) {
+            finalPrompt = finalPrompt + ', Kandinsky\'s abstract color explosion with musical rhythms, pure non-representational forms, spiritual color harmonies, dynamic geometric and organic shapes in color symphony';
+            console.log('✅ Enhanced abstract color for Kandinsky');
+          }
+        }
+        
+        // 실레 선택시 왜곡된 신체 강화
+        if (selectedArtist.toUpperCase().trim().includes('SCHIELE')) {
+          if (!finalPrompt.includes('distorted angular')) {
+            finalPrompt = finalPrompt + ', Egon Schiele-style distorted angular body forms, twisted contorted figures, stark erotic linearity, psychological tension through exaggerated elongated limbs and sharp contours';
+            console.log('✅ Enhanced distorted forms for Schiele');
+          }
+        }
       } else {
         // AI 실패 → Fallback
         console.log('⚠️ AI failed, using fallback');
         
-        // 거장/동양화는 id에서 키 추출, 미술사조는 category 사용
         let fallbackKey = selectedStyle.category;
         
         if (selectedStyle.category === 'masters') {
-          // 'picasso-master' → 'picasso'
           fallbackKey = selectedStyle.id.replace('-master', '');
-          
-          // 특수 케이스: vangogh → van_gogh
           if (fallbackKey === 'vangogh') {
             fallbackKey = 'van_gogh';
           }
         } else if (selectedStyle.category === 'oriental') {
-          // v29: 동양화는 간단하게 id 그대로 사용
-          fallbackKey = selectedStyle.id;  // korean, chinese, japanese
+          fallbackKey = selectedStyle.id;
         }
         
         console.log('Using fallback key:', fallbackKey);
@@ -1139,25 +1339,26 @@ export default async function handler(req, res) {
         selectionDetails = {
           ai_error: aiResult.error
         };
+        
+        // Renaissance fallback도 control_strength 0.65
+        if (fallbackKey === 'renaissance') {
+          controlStrength = 0.65;
+          console.log('✅ Renaissance fallback: control_strength 0.65');
+        }
       }
     } else {
       // ANTHROPIC_API_KEY 없음 → Fallback
       console.log('ℹ️ No AI key, using fallback');
       
-      // 거장/동양화는 id에서 키 추출, 미술사조는 category 사용
       let fallbackKey = selectedStyle.category;
       
       if (selectedStyle.category === 'masters') {
-        // 'picasso-master' → 'picasso'
         fallbackKey = selectedStyle.id.replace('-master', '');
-        
-        // 특수 케이스: vangogh → van_gogh
         if (fallbackKey === 'vangogh') {
           fallbackKey = 'van_gogh';
         }
       } else if (selectedStyle.category === 'oriental') {
-        // v29: 동양화는 간단하게 id 그대로 사용
-        fallbackKey = selectedStyle.id;  // korean, chinese, japanese
+        fallbackKey = selectedStyle.id;
       }
       
       console.log('Using fallback key:', fallbackKey);
@@ -1172,9 +1373,26 @@ export default async function handler(req, res) {
       finalPrompt = fallback.prompt;
       selectedArtist = fallback.name;
       selectionMethod = 'fallback_no_key';
+      
+      // Renaissance fallback (no key)도 control_strength 0.65
+      if (fallbackKey === 'renaissance') {
+        controlStrength = 0.65;
+        console.log('✅ Renaissance fallback (no key): control_strength 0.65');
+      }
     }
 
     console.log('Final prompt:', finalPrompt);
+    
+    // ========================================
+    // PicoArt 핵심 원칙: Level 3 회화 강조 + 다시 그리기 + 얼굴 보존
+    // ========================================
+    const paintingEnforcement = ', CRITICAL REQUIREMENTS: 1) traditional oil painting with thick visible brushstrokes, canvas texture, painterly artistic rendering, hand-painted artistic re-creation with brush and paint, completely redrawn in painting medium, NOT photographic, NOT photo-realistic, NOT original photo, fully painted composition throughout, 2) single unified artistic composition with all figures together in one cohesive painted scene, NOT separated into multiple groups, 3) PRESERVE FACIAL IDENTITY - maintain recognizable facial features, face shape, distinctive characteristics of each person from the photo, people must remain identifiable';
+    
+    // 이미 회화 강조가 없는 경우에만 추가
+    if (!finalPrompt.includes('PRESERVE FACIAL') && !finalPrompt.includes('brushstrokes')) {
+      finalPrompt = finalPrompt + paintingEnforcement;
+      console.log('✅ Added Level 3+ painting enforcement (re-drawn with brush) + facial preservation');
+    }
     
     // FLUX Depth 변환 (최신 API 버전)
     const response = await fetch(
@@ -1190,9 +1408,9 @@ export default async function handler(req, res) {
           input: {
             control_image: image,
             prompt: finalPrompt,
-            num_inference_steps: 24,       // 28→24 속도 최적화 (약 20% 빠름)
-            guidance: 12,                   // 프롬프트 엄격 준수 (일본어/성별 보존)
-            control_strength: 0.65,         // 구도 유지 + 회화 변환 균형
+            num_inference_steps: 24,
+            guidance: 12,
+            control_strength: controlStrength,  // 기본 0.80, 레오나르도 0.65
             output_format: 'jpg',
             output_quality: 90
           }
@@ -1228,40 +1446,3 @@ export default async function handler(req, res) {
     });
   }
 }
-
-/*
-작동 방식:
-
-시나리오 1: AI 성공 (95%)
-─────────────────────────
-사진: 아기
-선택: 바로크
-
-AI 분석 중... (3초)
-✅ AI 선택: 루벤스
-이유: "아기 그림 전문"
-프롬프트: "Baroque by Rubens, cherubic baby..."
-
-FLUX 변환... (30초)
-결과: 루벤스 스타일 아기 ✅
-
-시나리오 2: AI 실패 (5%)
-─────────────────────────
-사진: 아기
-선택: 바로크
-
-AI 분석 중... (타임아웃 또는 에러)
-⚠️ Fallback 사용
-프롬프트: "Baroque style, dramatic lighting..."
-
-FLUX 변환... (30초)
-결과: 바로크 스타일 아기 ✅ (화가명 없지만 작동)
-
-시나리오 3: API 키 없음
-─────────────────────────
-ℹ️ AI 키 없음
-Fallback 사용
-
-FLUX 변환... (30초)
-결과: 기본 스타일 ✅
-*/
